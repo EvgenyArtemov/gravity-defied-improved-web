@@ -25,6 +25,7 @@ export class LevelLoader {
   private static visibleEndPointX = 0
   private readonly levelFileStream: FileStream
 
+  viewRevision = 0
   gameLevel: GameLevel | null = null
   currentLeagueIndex = 0
   currentTrackIndex = -1
@@ -109,6 +110,7 @@ export class LevelLoader {
 
     this.gameLevel.load(this.levelFileStream)
     this.prepareLevelGeometry(this.gameLevel)
+    this.viewRevision++
   }
 
   cacheStartPosition(var1: number): void {

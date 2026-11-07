@@ -14,6 +14,7 @@ export function trialsGrips(forkX: number, forkY: number, axleX: number, axleY: 
 /** Resolution-independent artwork. Coordinates are logical game pixels. */
 export class VectorArtwork {
   private readonly paths = new Map<string, Path2D>()
+  private readonly spokePaths = new Map<string, Path2D>()
 
   private path(data: string): Path2D {
     let path = this.paths.get(data)
@@ -190,23 +191,68 @@ export class VectorArtwork {
     ctx.stroke(this.path('M10.8-3.3 8.9-2.6 7.8-2.7'))
   }
 
-  wheel(ctx: CanvasRenderingContext2D, thin: boolean, angle: number, league: number): void {
+  private spokes(rear: boolean, far: boolean): Path2D {
+    const key = `${rear}:${far}`
+    let path = this.spokePaths.get(key)
+    if (!path) {
+      path = new Path2D()
+      const rimRadius = (rear ? 4.75 : 5.45) - 0.08
+      // 18 spokes on each hub flange, alternating leading/trailing tangents.
+      // Offset the far flange half a pair so both sides form crossed lacing.
+      for (let i = 0; i < 18; i++) {
+        const rimAngle = (i * 2 + (far ? 1 : 0)) * Math.PI / 18
+        const hubAngle = rimAngle + (i % 2 === 0 ? 1 : -1) * Math.PI / 2
+        path.moveTo(Math.cos(hubAngle) * 0.95, Math.sin(hubAngle) * 0.95)
+        path.lineTo(Math.cos(rimAngle) * rimRadius, Math.sin(rimAngle) * rimRadius)
+      }
+      this.spokePaths.set(key, path)
+    }
+    return path
+  }
+
+  wheel(ctx: CanvasRenderingContext2D, thin: boolean, angle: number, league: number, rear: boolean): void {
+    const rimRadius = rear ? 4.75 : 5.45
+    const outerRadius = thin ? 7 : 7.25
     ctx.save()
     ctx.rotate(angle)
-    // Fine crossed wire spokes replace the old five heavy radial bars.
-    ctx.strokeStyle = '#92999c'
-    ctx.lineWidth = 0.14
-    for (let i = 0; i < 16; i++) {
-      ctx.rotate(Math.PI / 8)
-      ctx.stroke(this.path('M.5-.4 5.6-1.1 M.5.4 5.6 1.1'))
+    ctx.strokeStyle = '#bac1c3'
+    ctx.lineWidth = 0.085
+    ctx.stroke(this.spokes(rear, true))
+    ctx.strokeStyle = '#7a858a'
+    ctx.lineWidth = 0.11
+    ctx.stroke(this.spokes(rear, false))
+    ctx.restore()
+    // The smaller rear rim leaves a deeper, high-volume rubber sidewall.
+    ctx.beginPath();ctx.arc(0, 0, (rimRadius + outerRadius) / 2, 0, Math.PI * 2)
+    ctx.strokeStyle = '#25282a';ctx.lineWidth = outerRadius - rimRadius;ctx.stroke()
+    ctx.beginPath();ctx.arc(0, 0, rimRadius, 0, Math.PI * 2)
+    ctx.strokeStyle = '#647076';ctx.lineWidth = 0.32;ctx.stroke()
+    ctx.beginPath();ctx.arc(0, 0, rimRadius - 0.1, 0, Math.PI * 2)
+    ctx.strokeStyle = '#d1d6d7';ctx.lineWidth = 0.12;ctx.stroke()
+    // Raised, separated shoulder blocks give the tire a knobby silhouette.
+    // Rotate them with the spokes so the tread visibly rolls with the wheel.
+    ctx.save()
+    ctx.rotate(angle)
+    ctx.fillStyle = '#292d2d'
+    ctx.strokeStyle = '#151a1b'
+    ctx.lineWidth = 0.12
+    const tread = this.path(thin
+      ? 'M6.45-.5 6.98-.55 7.15-.3 7.15.3 6.55.5Z'
+      : 'M6.5-.57 7.18-.62 7.42-.32 7.42.34 6.6.57Z')
+    const treadFace = this.path(thin ? 'M6.88-.4 7.02-.3 7.02.22' : 'M7.08-.47 7.27-.3 7.27.25')
+    for (let i = 0; i < 24; i++) {
+      ctx.fill(tread)
+      ctx.stroke(tread)
+      ctx.strokeStyle = '#626867'
+      ctx.lineWidth = 0.1
+      ctx.stroke(treadFace)
+      ctx.strokeStyle = '#151a1b'
+      ctx.lineWidth = 0.12
+      ctx.rotate(Math.PI / 12)
     }
     ctx.restore()
-    ctx.beginPath();ctx.arc(0, 0, 6.25, 0, Math.PI * 2)
-    ctx.strokeStyle = '#25282a';ctx.lineWidth = thin ? 1.45 : 1.85;ctx.stroke()
-    ctx.beginPath();ctx.arc(0, 0, 5.45, 0, Math.PI * 2)
-    ctx.strokeStyle = '#bec3c5';ctx.lineWidth = 0.25;ctx.stroke()
-    ctx.beginPath();ctx.arc(0, 0, 6.55, 0, Math.PI * 2)
-    ctx.strokeStyle = '#484b4b';ctx.lineWidth = 0.3;ctx.setLineDash([0.35, 0.5]);ctx.stroke();ctx.setLineDash([])
+    ctx.beginPath();ctx.arc(0, 0, rimRadius + 0.55, 0, Math.PI * 2)
+    ctx.strokeStyle = '#505655';ctx.lineWidth = 0.14;ctx.stroke()
     ctx.beginPath();ctx.arc(0, 0, 1.55, 0, Math.PI * 2)
     ctx.strokeStyle = '#a8adae';ctx.lineWidth = 0.45;ctx.stroke()
     ctx.beginPath();ctx.arc(0, 0, 0.65, 0, Math.PI * 2)

@@ -1,3 +1,4 @@
+import { mobileZoom, worldZoom, WHOLE_TRACK_ZOOM_INDEX } from './Zoom.ts'
 import { GameCanvas } from './GameCanvas.ts'
 import { GamepadControls } from './GamepadControls.ts'
 import { GamePhysics } from './GamePhysics.ts'
@@ -6,16 +7,6 @@ import { MenuManager } from './MenuManager.ts'
 import { Micro } from './Micro.ts'
 import { TouchControls } from './TouchControls.ts'
 import LEVELS_MRG_URL from './assets/levels.mrg?url'
-
-// The original J2ME game ran on a 176x208 screen. In Auto mode the world scale is
-// picked so the visible playfield stays close to that size: portrait screens are
-// limited by their width, landscape screens by their height. Physics is untouched,
-// only the camera scale changes, and the canvas itself is rendered at device pixels.
-const AUTO_ZOOM_REFERENCE_WIDTH = 176
-const AUTO_ZOOM_REFERENCE_HEIGHT = 192
-const AUTO_ZOOM_MIN = 1
-const AUTO_ZOOM_MAX = 16
-const FIXED_ZOOM_COUNT = 4
 
 type AppState = {
   loadedSpriteFlags: number
@@ -29,6 +20,8 @@ type AppState = {
   wasInGameMenu: boolean
   lastZoomOption: number
   lastDevicePixelRatio: number
+  lastMenuMode: boolean
+  lastLevelRevision: number
 }
 
 export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void> {
@@ -65,6 +58,8 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
     wasInGameMenu: false,
     lastZoomOption: -1,
     lastDevicePixelRatio: -1,
+    lastMenuMode: false,
+    lastLevelRevision: -1,
   }
   gamePhysics.applyLoadedSpriteFlags(state.loadedSpriteFlags)
   menuManager.applyLoadedSpriteFlags(state.loadedSpriteFlags)
@@ -110,17 +105,6 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
     },
   })
 
-  function computeDisplayZoom(width: number, height: number): number {
-    const zoomOption = menuManager.getZoom()
-
-    if (zoomOption < FIXED_ZOOM_COUNT) {
-      return zoomOption + 1
-    }
-
-    const zoom = Math.round(Math.min(width / AUTO_ZOOM_REFERENCE_WIDTH, height / AUTO_ZOOM_REFERENCE_HEIGHT))
-    return Math.max(AUTO_ZOOM_MIN, Math.min(AUTO_ZOOM_MAX, zoom))
-  }
-
   function resize(): void {
     // The canvas fills the root, so its client box is exactly the CSS size the
     // backing store has to cover. visualViewport is only used as a resize trigger:
@@ -135,18 +119,29 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
       height = Math.floor(rect.height) || window.innerHeight
     }
 
-    gameCanvas.resize(width, height, computeDisplayZoom(width, height), window.devicePixelRatio || 1)
+    const bounds = levelLoader.gameLevel?.getViewBounds() ?? null
+    const overview = menuManager.getZoom() === WHOLE_TRACK_ZOOM_INDEX && !Micro.isInGameMenu
+    // Keep menus readable even when the playfield is zoomed far out.
+    const zoom = Micro.isInGameMenu ? mobileZoom(width, height) : worldZoom(menuManager.getZoom(), width, height, bounds)
+    gameCanvas.setTrackOverview(overview && bounds ? {
+      x: (bounds.minX + bounds.maxX) / 2,
+      y: (bounds.minY + bounds.maxY) / 2,
+    } : null)
+    gameCanvas.resize(width, height, zoom, window.devicePixelRatio || 1)
     menuManager.resizeMenus()
     gamePhysics.setMinimalScreenWH(Math.min(gameCanvas.getWidth(), gameCanvas.getHeight()))
+    state.lastMenuMode = Micro.isInGameMenu
+    state.lastLevelRevision = levelLoader.viewRevision
     state.lastZoomOption = menuManager.getZoom()
     state.lastDevicePixelRatio = window.devicePixelRatio || 1
   }
 
   function displayChanged(): boolean {
-    return menuManager.getZoom() !== state.lastZoomOption || (window.devicePixelRatio || 1) !== state.lastDevicePixelRatio
+    return Micro.isInGameMenu !== state.lastMenuMode || levelLoader.viewRevision !== state.lastLevelRevision || menuManager.getZoom() !== state.lastZoomOption || (window.devicePixelRatio || 1) !== state.lastDevicePixelRatio
   }
 
   function render(): void {
+    if (displayChanged()) resize()
     gameCanvas.paint(gameCanvas.getGraphics())
     touchControls.update(Micro.isInGameMenu, isBackAvailable())
   }

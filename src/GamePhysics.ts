@@ -926,7 +926,7 @@ export class GamePhysics {
         backWheelIsThin = 0
     }
 
-    canvas.drawWheelTires((this.motoComponents[2].xF16) / 16384, (this.motoComponents[2].yF16) / 16384, backWheelIsThin, this.motoComponents[2].angleF16, GamePhysics.curentMotoLeague)
+    canvas.drawWheelTires((this.motoComponents[2].xF16) / 16384, (this.motoComponents[2].yF16) / 16384, backWheelIsThin, this.motoComponents[2].angleF16, GamePhysics.curentMotoLeague, true)
     canvas.drawWheelTires((this.motoComponents[1].xF16) / 16384, (this.motoComponents[1].yF16) / 16384, forwardWheelIsThin, this.motoComponents[1].angleF16, GamePhysics.curentMotoLeague)
   }
 

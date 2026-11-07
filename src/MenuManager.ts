@@ -1,3 +1,4 @@
+import { ZOOM_NAMES, AUTO_ZOOM_INDEX } from './Zoom.ts'
 import { GameCanvas } from './GameCanvas.ts'
 import { GameMenu } from './GameMenu.ts'
 import type { IGameMenuElement } from './IGameMenuElement.ts'
@@ -111,7 +112,7 @@ export class MenuManager implements IMenuManager {
   private reservedSetting15 = 0
   private toggleOptionNames: string[] = []
   private inputModeNames: string[] = []
-  private readonly zoomNames = ['1x', '2x', '3x', '4x', 'Auto']
+  private readonly zoomNames = ZOOM_NAMES
   private readonly spacerTextRender: TextRender
 
   currentGameMenu: GameMenu | null = null
@@ -210,6 +211,7 @@ export class MenuManager implements IMenuManager {
         this.inputMode = this.readStoredValue(14, this.inputMode)
         this.isDisableLookAhead = this.readStoredValue(4, this.isDisableLookAhead)
         this.zoomIndex = this.readStoredValue(13, this.zoomIndex)
+        if (this.zoomIndex < 0 || this.zoomIndex >= ZOOM_NAMES.length) this.zoomIndex = AUTO_ZOOM_INDEX
         this.selectedTrackIndex = this.readStoredValue(11, this.selectedTrackIndex)
         this.selectedLevelIndex = this.readStoredValue(10, this.selectedLevelIndex)
         this.selectedLeagueIndex = this.readStoredValue(12, this.selectedLeagueIndex)
@@ -392,8 +394,8 @@ export class MenuManager implements IMenuManager {
         this.addTextRender(this.gameMenuOptions2, 'Look ahead: On/Off')
         this.addTextRender(this.gameMenuOptions2, 'Default: <On>. Turns on and off smart camera movement.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
-        this.addTextRender(this.gameMenuOptions2, 'Zoom: Auto, 1x, 2x, 3x, 4x')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <Auto>. Scales the game world to the screen so the bike stays a comfortable size. 1x to 4x force a fixed scale.')
+        this.addTextRender(this.gameMenuOptions2, 'Zoom: Whole track, 0.25x, 0.5x, 1x to 4x, Mobile (Auto)')
+        this.addTextRender(this.gameMenuOptions2, 'Mobile (Auto) keeps a close-up phone-style view. Whole track fits the entire course on screen with a fixed camera. Fixed scales follow the bike; smaller values show more of the track. Change Zoom from Options or the pause menu.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Clear highscore')
         this.addTextRender(this.gameMenuOptions2, 'Lets you clear the highscores. Here you can also do a "Full Reset" which will reset the game to original state (clear settings, highscores, unlocked levels and leagues).')
@@ -416,6 +418,7 @@ export class MenuManager implements IMenuManager {
         }
         this.gameMenuIngame?.addMenuElement(this.settingStringContinue!)
         this.gameMenuIngame?.addMenuElement(this.restartTrackAction)
+        this.gameMenuIngame?.addMenuElement(this.zoomSetting!)
         this.gameMenuIngame?.addMenuElement(this.taskOptions!)
         this.gameMenuIngame?.addMenuElement(this.taskHelp!)
         this.gameMenuIngame?.addMenuElement(this.settingStringPlayMenu!)
@@ -918,7 +921,13 @@ export class MenuManager implements IMenuManager {
 
     if (menuElement === this.zoomSetting) {
       if (this.zoomSetting.consumeSelectionMenuRequested()) {
-        this.zoomSetting.setCurrentOptionPos(this.zoomSetting.getCurrentOptionPos() + 1)
+        const selection = this.zoomSetting.getCurrentMenu()
+        this.zoomSetting.setParentGameMenu(this.currentGameMenu)
+        selection?.setParentMenu(this.currentGameMenu)
+        selection?.scrollToSelection(this.zoomSetting.getCurrentOptionPos())
+        this.openMenu(selection, true)
+      } else {
+        this.persistState()
       }
       return
     }

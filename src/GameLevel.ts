@@ -1,3 +1,4 @@
+import type { TrackViewBounds } from './Zoom.ts'
 import { abs, divideF16, multiplyF16 } from './cpp.ts'
 import { GameCanvas } from './GameCanvas.ts'
 import { GamePhysics } from './GamePhysics.ts'
@@ -65,6 +66,19 @@ export class GameLevel {
     return (this.pointPositions[pointNo][1] << 3) >> 16
   }
 
+  getViewBounds(): TrackViewBounds | null {
+    if (!this.pointsCount) return null
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    for (let i = 0; i < this.pointsCount; i++) {
+      const x = this.pointPositions[i][0] / 8192
+      const y = this.pointPositions[i][1] / 8192
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y)
+    }
+    // Include room for the rider, airborne movement, and the flags.
+    return { minX: minX - 32, maxX: maxX + 32, minY: minY - 24, maxY: maxY + 48 }
+  }
+
   getProgressF16(var1: number): number {
     const var2 = var1 - this.pointPositions[this.startFlagPoint][0]
     const var3 = this.pointPositions[this.finishFlagPoint][0] - this.pointPositions[this.startFlagPoint][0]
@@ -73,8 +87,8 @@ export class GameLevel {
   }
 
   setMinMaxX(minX: number, maxX: number): void {
-    this.minX = (minX << 16) >> 3
-    this.maxX = (maxX << 16) >> 3
+    this.minX = minX * 8192
+    this.maxX = maxX * 8192
   }
 
   setShadowProjectionRange(var1: number, var2: number): void {

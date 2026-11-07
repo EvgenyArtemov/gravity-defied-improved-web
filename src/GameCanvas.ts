@@ -56,6 +56,7 @@ export class GameCanvas {
   private isMenuButtonVisible = false
   private isBackButtonVisible = false
   private repaintHandler: (() => void) | null = null
+  private trackOverview: { x: number; y: number } | null = null
   private zoom = 1
   private pixelRatio = 1
   private renderScale = 1
@@ -168,7 +169,7 @@ export class GameCanvas {
   static computeDisplayMetrics(cssWidth: number, cssHeight: number, requestedZoom: number, devicePixelRatio: number): DisplayMetrics {
     const width = Number.isFinite(cssWidth) ? Math.max(1, Math.floor(cssWidth)) : 1
     const height = Number.isFinite(cssHeight) ? Math.max(1, Math.floor(cssHeight)) : 1
-    const zoom = Number.isFinite(requestedZoom) ? Math.max(1, Math.round(requestedZoom)) : 1
+    const zoom = Number.isFinite(requestedZoom) ? Math.max(0.01, requestedZoom) : 1
     const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1
 
     let pixelRatio = Math.min(dpr, GameCanvas.maxDevicePixelRatio)
@@ -188,6 +189,10 @@ export class GameCanvas {
       backingWidth,
       backingHeight,
     }
+  }
+
+  setTrackOverview(center: { x: number; y: number } | null): void {
+    this.trackOverview = center
   }
 
   getZoom(): number {
@@ -422,9 +427,9 @@ export class GameCanvas {
       (ctx) => this.artwork.flag(ctx, true, GameCanvas.flagAnimationPhase / 65536))
   }
 
-  drawWheelTires(x: number, y: number, wheelIsThin: number, angle = 0, league = 0): void {
+  drawWheelTires(x: number, y: number, wheelIsThin: number, angle = 0, league = 0, rear = false): void {
     this.graphics.drawVector(this.addDx(x), this.addDy(y), 0, (ctx) => {
-      if (this.detailedBike) this.artwork.wheel(ctx, wheelIsThin === 1, -angle / 65536, league)
+      if (this.detailedBike) this.artwork.wheel(ctx, wheelIsThin === 1, -angle / 65536, league, rear)
       else {
         ctx.beginPath()
         ctx.arc(0, 0, 6.5, 0, Math.PI * 2)
@@ -534,13 +539,29 @@ export class GameCanvas {
     }
 
     this.gamePhysics.setMotoComponents()
-    this.setViewPosition(-this.gamePhysics.getCamPosX() + this.cameraOffsetX + this.width / 2, this.gamePhysics.getCamPosY() + this.cameraOffsetY + this.height2 / 2)
+    const cameraX = this.trackOverview?.x ?? this.gamePhysics.getCamPosX() - this.cameraOffsetX
+    const cameraY = this.trackOverview?.y ?? this.gamePhysics.getCamPosY() + this.cameraOffsetY
+    this.setViewPosition(-cameraX + this.width / 2, cameraY + this.height2 / 2)
     this.gamePhysics.renderGame(this)
-    if (this.isDrawingTime) {
-      this.drawTime(this.micro.gameTimeMs / 10)
+    // HUD text stays legible at overview scales, independent of world zoom.
+    const width = this.width
+    const height = this.height2
+    const hudScale = Math.max(1, this.zoom) / this.zoom
+    this.ctx.save()
+    try {
+      this.ctx.scale(hudScale, hudScale)
+      this.width /= hudScale
+      this.height2 /= hudScale
+      this.graphics.setClip(0, 0, this.width, this.height2)
+      if (this.isDrawingTime) this.drawTime(this.micro.gameTimeMs / 10)
+      this.drawTimerMessage()
+      this.drawProgressBar(this.gamePhysics.getProgressF16(), false)
+    } finally {
+      this.width = width
+      this.height2 = height
+      this.ctx.restore()
+      this.graphics.setClip(0, 0, width, height)
     }
-    this.drawTimerMessage()
-    this.drawProgressBar(this.gamePhysics.getProgressF16(), false)
   }
 
   paint(g: Graphics): void {
