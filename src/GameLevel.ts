@@ -115,31 +115,31 @@ export class GameLevel {
         const var11 = multiplyF16(this.shadowEndXF16, var8) + var9
 
         if (var2 === var3) {
-          gameCanvas.drawLine((this.shadowStartXF16 << 3) >> 16, ((var10 + 65536) << 3) >> 16, (this.shadowEndXF16 << 3) >> 16, ((var11 + 65536) << 3) >> 16)
+          gameCanvas.drawLine((this.shadowStartXF16) / 8192, (var10 + 65536) / 8192, (this.shadowEndXF16) / 8192, (var11 + 65536) / 8192)
           return
         }
 
         gameCanvas.drawLine(
-          (this.shadowStartXF16 << 3) >> 16,
-          ((var10 + 65536) << 3) >> 16,
-          (this.pointPositions[var2 + 1][0] << 3) >> 16,
-          ((this.pointPositions[var2 + 1][1] + 65536) << 3) >> 16,
+          (this.shadowStartXF16) / 8192,
+          (var10 + 65536) / 8192,
+          (this.pointPositions[var2 + 1][0]) / 8192,
+          (this.pointPositions[var2 + 1][1] + 65536) / 8192,
         )
 
         for (let i = var2 + 1; i < var3; ++i) {
           gameCanvas.drawLine(
-            (this.pointPositions[i][0] << 3) >> 16,
-            ((this.pointPositions[i][1] + 65536) << 3) >> 16,
-            (this.pointPositions[i + 1][0] << 3) >> 16,
-            ((this.pointPositions[i + 1][1] + 65536) << 3) >> 16,
+            (this.pointPositions[i][0]) / 8192,
+            (this.pointPositions[i][1] + 65536) / 8192,
+            (this.pointPositions[i + 1][0]) / 8192,
+            (this.pointPositions[i + 1][1] + 65536) / 8192,
           )
         }
 
         gameCanvas.drawLine(
-          (this.pointPositions[var3][0] << 3) >> 16,
-          ((this.pointPositions[var3][1] + 65536) << 3) >> 16,
-          (this.shadowEndXF16 << 3) >> 16,
-          ((var11 + 65536) << 3) >> 16,
+          (this.pointPositions[var3][0]) / 8192,
+          (this.pointPositions[var3][1] + 65536) / 8192,
+          (this.shadowEndXF16) / 8192,
+          (var11 + 65536) / 8192,
         )
       }
     }
@@ -150,7 +150,10 @@ export class GameLevel {
     let var8 = 0
     let lineNo = 0
 
-    for (lineNo = 0; lineNo < this.pointsCount - 1 && this.pointPositions[lineNo][0] <= this.minX; ++lineNo) {}
+    // Skip the track points that are behind the left edge of the camera.
+    for (lineNo = 0; lineNo < this.pointsCount - 1 && this.pointPositions[lineNo][0] <= this.minX; ++lineNo) {
+      /* advancing lineNo */
+    }
 
     if (lineNo > 0) {
       --lineNo
@@ -173,17 +176,17 @@ export class GameLevel {
       var10 = divideF16(var10, var11 >> 1 >> 1)
 
       gameCanvas.drawLine(
-        ((this.pointPositions[lineNo][0] + var4) << 3) >> 16,
-        ((this.pointPositions[lineNo][1] + var5) << 3) >> 16,
-        ((this.pointPositions[lineNo + 1][0] + var9) << 3) >> 16,
-        ((this.pointPositions[lineNo + 1][1] + var10) << 3) >> 16,
+        (this.pointPositions[lineNo][0] + var4) / 8192,
+        (this.pointPositions[lineNo][1] + var5) / 8192,
+        (this.pointPositions[lineNo + 1][0] + var9) / 8192,
+        (this.pointPositions[lineNo + 1][1] + var10) / 8192,
       )
 
       gameCanvas.drawLine(
-        (this.pointPositions[lineNo][0] << 3) >> 16,
-        (this.pointPositions[lineNo][1] << 3) >> 16,
-        ((this.pointPositions[lineNo][0] + var4) << 3) >> 16,
-        ((this.pointPositions[lineNo][1] + var5) << 3) >> 16,
+        (this.pointPositions[lineNo][0]) / 8192,
+        (this.pointPositions[lineNo][1]) / 8192,
+        (this.pointPositions[lineNo][0] + var4) / 8192,
+        (this.pointPositions[lineNo][1] + var5) / 8192,
       )
 
       if (lineNo > 1) {
@@ -198,16 +201,16 @@ export class GameLevel {
 
       if (this.startFlagPoint === lineNo) {
         gameCanvas.renderStartFlag(
-          ((this.pointPositions[this.startFlagPoint][0] + var4) << 3) >> 16,
-          ((this.pointPositions[this.startFlagPoint][1] + var5) << 3) >> 16,
+          (this.pointPositions[this.startFlagPoint][0] + var4) / 8192,
+          (this.pointPositions[this.startFlagPoint][1] + var5) / 8192,
         )
         gameCanvas.setColor(0, 170, 0)
       }
 
       if (this.finishFlagPoint === lineNo) {
         gameCanvas.renderFinishFlag(
-          ((this.pointPositions[this.finishFlagPoint][0] + var4) << 3) >> 16,
-          ((this.pointPositions[this.finishFlagPoint][1] + var5) << 3) >> 16,
+          (this.pointPositions[this.finishFlagPoint][0] + var4) / 8192,
+          (this.pointPositions[this.finishFlagPoint][1] + var5) / 8192,
         )
         gameCanvas.setColor(0, 170, 0)
       }
@@ -220,10 +223,10 @@ export class GameLevel {
     }
 
     gameCanvas.drawLine(
-      (this.pointPositions[this.pointsCount - 1][0] << 3) >> 16,
-      (this.pointPositions[this.pointsCount - 1][1] << 3) >> 16,
-      ((this.pointPositions[this.pointsCount - 1][0] + var9) << 3) >> 16,
-      ((this.pointPositions[this.pointsCount - 1][1] + var10) << 3) >> 16,
+      (this.pointPositions[this.pointsCount - 1][0]) / 8192,
+      (this.pointPositions[this.pointsCount - 1][1]) / 8192,
+      (this.pointPositions[this.pointsCount - 1][0] + var9) / 8192,
+      (this.pointPositions[this.pointsCount - 1][1] + var10) / 8192,
     )
 
     if (LevelLoader.isEnabledShadows) {
@@ -234,7 +237,10 @@ export class GameLevel {
   renderTrackNearestGreenLine(gameCanvas: GameCanvas): void {
     let pointNo = 0
 
-    for (pointNo = 0; pointNo < this.pointsCount - 1 && this.pointPositions[pointNo][0] <= this.minX; ++pointNo) {}
+    // Skip the track points that are behind the left edge of the camera.
+    for (pointNo = 0; pointNo < this.pointsCount - 1 && this.pointPositions[pointNo][0] <= this.minX; ++pointNo) {
+      /* advancing pointNo */
+    }
 
     if (pointNo > 0) {
       --pointNo
@@ -242,24 +248,24 @@ export class GameLevel {
 
     while (pointNo < this.pointsCount - 1) {
       gameCanvas.drawLine(
-        (this.pointPositions[pointNo][0] << 3) >> 16,
-        (this.pointPositions[pointNo][1] << 3) >> 16,
-        (this.pointPositions[pointNo + 1][0] << 3) >> 16,
-        (this.pointPositions[pointNo + 1][1] << 3) >> 16,
+        (this.pointPositions[pointNo][0]) / 8192,
+        (this.pointPositions[pointNo][1]) / 8192,
+        (this.pointPositions[pointNo + 1][0]) / 8192,
+        (this.pointPositions[pointNo + 1][1]) / 8192,
       )
 
       if (this.startFlagPoint === pointNo) {
         gameCanvas.renderStartFlag(
-          (this.pointPositions[this.startFlagPoint][0] << 3) >> 16,
-          (this.pointPositions[this.startFlagPoint][1] << 3) >> 16,
+          (this.pointPositions[this.startFlagPoint][0]) / 8192,
+          (this.pointPositions[this.startFlagPoint][1]) / 8192,
         )
         gameCanvas.setColor(0, 255, 0)
       }
 
       if (this.finishFlagPoint === pointNo) {
         gameCanvas.renderFinishFlag(
-          (this.pointPositions[this.finishFlagPoint][0] << 3) >> 16,
-          (this.pointPositions[this.finishFlagPoint][1] << 3) >> 16,
+          (this.pointPositions[this.finishFlagPoint][0]) / 8192,
+          (this.pointPositions[this.finishFlagPoint][1]) / 8192,
         )
         gameCanvas.setColor(0, 255, 0)
       }

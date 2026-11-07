@@ -7,13 +7,19 @@ import { Graphics } from './lcdui/Graphics.ts'
 import { GameCanvas } from './GameCanvas.ts'
 
 export class GameMenu {
+  private static readonly instances = new WeakMap<Micro, Set<GameMenu>>()
+
+  static resizeAll(micro: Micro): void {
+    for (const menu of GameMenu.instances.get(micro) ?? []) menu.resize()
+  }
+
   private parentMenu: GameMenu | null
   private title: string
   private selectedIndex: number
   private readonly vector: IGameMenuElement[] = []
   private readonly micro: Micro
   private readonly font: Font
-  private readonly font2: Font
+  private font2: Font
   private readonly font3: Font
   private topPadding: number
   private rowSpacing = 0
@@ -21,8 +27,8 @@ export class GameMenu {
   private firstVisibleIndex = 0
   private lastVisibleIndex = 0
   private visibleItemCount: number
-  private readonly canvasWidth: number
-  private readonly canvasHeight: number
+  private canvasWidth: number
+  private canvasHeight: number
   private cursorAnimationFrame: number
   private readonly isNameEntryMenu: boolean
   private nameCursorPos = 0
@@ -34,6 +40,12 @@ export class GameMenu {
     this.title = var1
     this.selectedIndex = -1
     this.micro = micro
+    let menus = GameMenu.instances.get(micro)
+    if (!menus) {
+      menus = new Set()
+      GameMenu.instances.set(micro, menus)
+    }
+    menus.add(this)
     this.parentMenu = var3
     this.canvasWidth = micro.gameCanvas?.getWidth() ?? 0
     this.canvasHeight = micro.gameCanvas?.getHeight() ?? 0
@@ -51,14 +63,11 @@ export class GameMenu {
     this.topPadding = 1
     this.xPos = this.canvasWidth <= 100 ? 6 : 9
 
-    if (this.canvasHeight <= 100) {
-      this.title = ''
-    }
 
     this.contentX = this.xPos + 7
     this.rowSpacing = 2
     this.cursorAnimationFrame = 0
-    if (this.title !== '') {
+    if (this.title !== '' && this.canvasHeight > 100) {
       this.visibleItemCount = Math.trunc((this.canvasHeight - (this.topPadding << 1) - 10 - this.font.getBaselinePosition()) / (this.font2.getBaselinePosition() + this.rowSpacing))
     } else {
       this.visibleItemCount = Math.trunc((this.canvasHeight - (this.topPadding << 1) - 10) / (this.font2.getBaselinePosition() + this.rowSpacing))
@@ -77,6 +86,57 @@ export class GameMenu {
     if (this.visibleItemCount > 13) {
       this.visibleItemCount = 13
     }
+  }
+
+  private resize(): void {
+    const width = this.micro.gameCanvas?.getWidth() ?? this.canvasWidth
+    const height = this.micro.gameCanvas?.getHeight() ?? this.canvasHeight
+    if (width === this.canvasWidth && height === this.canvasHeight) return
+    const selected = this.vector[this.selectedIndex]
+    const selectedGroup = selected instanceof TextRender ? selected.multilineGroup : null
+    const selectedGroupRows = selectedGroup ? this.vector.filter((item) => item instanceof TextRender && item.multilineGroup === selectedGroup) : []
+    const groupOffset = selectedGroupRows.indexOf(selected)
+    this.canvasWidth = width
+    this.canvasHeight = height
+    this.font2 = width >= 128 ? FontStorage.getFont(Font.STYLE_BOLD, Font.SIZE_MEDIUM) : this.font3
+    this.xPos = this.isNameEntryMenu ? 8 : width <= 100 ? 6 : 9
+    this.contentX = this.xPos + 7
+    TextRender.setMaxArea(width, height)
+    const items: IGameMenuElement[] = []
+    let previousGroup: TextRender['multilineGroup'] = null
+    for (const item of this.vector) {
+      const group = item instanceof TextRender ? item.multilineGroup : null
+      if (group) {
+        if (group !== previousGroup) items.push(...TextRender.makeMultilineTextRenders(group.text, this.micro, group))
+      } else {
+        items.push(item)
+      }
+      previousGroup = group
+    }
+    this.vector.splice(0, this.vector.length, ...items)
+    const newGroupRows = selectedGroup ? items.filter((item) => item instanceof TextRender && item.multilineGroup === selectedGroup) : []
+    const anchor = selectedGroup ? newGroupRows[Math.min(Math.max(0, groupOffset), newGroupRows.length - 1)] : selected
+    const index = Math.max(0, items.indexOf(anchor))
+    this.updateVisibleItemCount()
+    if (items.length) this.scrollToSelection(index)
+  }
+
+  private rowHeight(item: IGameMenuElement): number {
+    return (item.isNotTextRender() ? this.font2.getBaselinePosition() : Math.max(TextRender.getBaselinePosition(), GameCanvas.spriteSizeY[5])) + this.rowSpacing
+  }
+
+  private updateVisibleItemCount(start = 0): void {
+    const titleHeight = this.title && this.canvasHeight > 100 ? this.font.getBaselinePosition() + 2 : this.topPadding
+    const available = Math.max(1, this.canvasHeight - titleHeight - (this.canvasHeight < 100 ? 1 : 4) - 10)
+    let used = 0
+    let count = 0
+    // Use the tallest row so mixed menus never overflow when scrolled.
+    const rowHeight = Math.max(1, ...this.vector.map((item) => this.rowHeight(item)))
+    while (count < 13 && start + count < this.vector.length && used + rowHeight <= available) {
+      used += rowHeight
+      count++
+    }
+    this.visibleItemCount = Math.max(1, count)
   }
 
   setRowSpacing(var1: number): void {
@@ -129,38 +189,9 @@ export class GameMenu {
     }
   }
 
-  addMenuElement(var1: IGameMenuElement): void {
-    let var2 = this.topPadding
-    this.visibleItemCount = 1
-    this.vector.push(var1)
-    if (this.title !== '') {
-      var2 = this.font.getBaselinePosition() + 2
-    }
-
-    if (this.canvasHeight < 100) {
-      ++var2
-    } else {
-      var2 += 4
-    }
-
-    for (let var3 = 0; var3 < this.vector.length - 1; ++var3) {
-      if (this.vector[var3].isNotTextRender()) {
-        var2 += this.font2.getBaselinePosition() + this.rowSpacing
-      } else {
-        var2 += (TextRender.getBaselinePosition() < GameCanvas.spriteSizeY[5] ? GameCanvas.spriteSizeY[5] : TextRender.getBaselinePosition()) + this.rowSpacing
-      }
-
-      if (var2 > this.canvasHeight - (this.topPadding << 1) - 10) {
-        break
-      }
-
-      ++this.visibleItemCount
-    }
-
-    if (this.visibleItemCount > 13) {
-      this.visibleItemCount = 13
-    }
-
+  addMenuElement(item: IGameMenuElement): void {
+    this.vector.push(item)
+    this.updateVisibleItemCount()
     this.selectFirstMenuItem()
   }
 
@@ -183,6 +214,10 @@ export class GameMenu {
     }
 
     if (!this.vector[this.selectedIndex].isNotTextRender()) {
+      if (this.lastVisibleIndex >= this.vector.length - 1) {
+        this.selectFirstMenuItem()
+        return
+      }
       ++this.lastVisibleIndex
       this.selectedIndex = this.lastVisibleIndex
       ++this.firstVisibleIndex
@@ -341,7 +376,7 @@ export class GameMenu {
 
     graphics.setColor(0, 0, 0)
     let var2 = this.topPadding
-    if (this.title !== '') {
+    if (this.title !== '' && this.canvasHeight > 100) {
       graphics.setFont(this.font)
       graphics.drawString(this.title, this.xPos, var2, Graphics.LEFT | Graphics.TOP)
       var2 += this.font.getBaselinePosition() + 2
@@ -364,16 +399,8 @@ export class GameMenu {
       graphics.setColor(0, 0, 0)
       var4.render(graphics, var2, this.contentX)
       if (i === this.selectedIndex && var4.isNotTextRender() && this.micro.gameCanvas !== null) {
-        const var5 = this.xPos - Math.trunc(this.micro.gameCanvas.helmetSpriteWidth / 2)
-        const var6 = var2 + Math.trunc(this.font2.getBaselinePosition() / 2) - Math.trunc(this.micro.gameCanvas.helmetSpriteHeight / 2)
-        graphics.setClip(var5, var6, this.micro.gameCanvas.helmetSpriteWidth, this.micro.gameCanvas.helmetSpriteHeight)
-        graphics.drawImage(
-          this.micro.gameCanvas.helmetImage,
-          var5 - this.micro.gameCanvas.helmetSpriteWidth * (this.cursorAnimationFrame % 6),
-          var6 - this.micro.gameCanvas.helmetSpriteHeight * Math.trunc(this.cursorAnimationFrame / 6),
-          Graphics.LEFT | Graphics.TOP,
-        )
-        graphics.setClip(0, 0, this.canvasWidth, this.canvasHeight)
+        this.micro.gameCanvas.drawMenuCursor(graphics, this.xPos,
+          var2 + this.font2.getBaselinePosition() / 2, this.cursorAnimationFrame / 5)
         ++this.cursorAnimationFrame
         if (this.cursorAnimationFrame > 30) {
           this.cursorAnimationFrame = 0

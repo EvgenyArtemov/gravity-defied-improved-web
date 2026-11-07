@@ -1,10 +1,21 @@
 import { GameCanvas } from './GameCanvas.ts'
+import { GamepadControls } from './GamepadControls.ts'
 import { GamePhysics } from './GamePhysics.ts'
 import { LevelLoader } from './LevelLoader.ts'
 import { MenuManager } from './MenuManager.ts'
 import { Micro } from './Micro.ts'
 import { TouchControls } from './TouchControls.ts'
 import LEVELS_MRG_URL from './assets/levels.mrg?url'
+
+// The original J2ME game ran on a 176x208 screen. In Auto mode the world scale is
+// picked so the visible playfield stays close to that size: portrait screens are
+// limited by their width, landscape screens by their height. Physics is untouched,
+// only the camera scale changes, and the canvas itself is rendered at device pixels.
+const AUTO_ZOOM_REFERENCE_WIDTH = 176
+const AUTO_ZOOM_REFERENCE_HEIGHT = 192
+const AUTO_ZOOM_MIN = 1
+const AUTO_ZOOM_MAX = 16
+const FIXED_ZOOM_COUNT = 4
 
 type AppState = {
   loadedSpriteFlags: number
@@ -16,6 +27,8 @@ type AppState = {
   lastGoalLoopStepMs: number
   forcedRestartMs: number
   wasInGameMenu: boolean
+  lastZoomOption: number
+  lastDevicePixelRatio: number
 }
 
 export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void> {
@@ -50,10 +63,27 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
     lastGoalLoopStepMs: 0,
     forcedRestartMs: 0,
     wasInGameMenu: false,
+    lastZoomOption: -1,
+    lastDevicePixelRatio: -1,
   }
   gamePhysics.applyLoadedSpriteFlags(state.loadedSpriteFlags)
   menuManager.applyLoadedSpriteFlags(state.loadedSpriteFlags)
   gamePhysics.setMode(1)
+
+  function toggleFullscreen(): void {
+    if (document.fullscreenElement !== null) {
+      void document.exitFullscreen().catch(() => {
+        /* the browser may refuse to leave fullscreen without a user gesture */
+      })
+      return
+    }
+
+    if (typeof document.documentElement.requestFullscreen === 'function') {
+      void document.documentElement.requestFullscreen().catch(() => {
+        /* fullscreen is not available in this browser or in an iframe */
+      })
+    }
+  }
 
   const touchControls = new TouchControls(root, {
     keyPressed: (keyCode) => {
@@ -65,25 +95,55 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
       handleBack()
       render()
     },
+    fullscreen: toggleFullscreen,
   })
 
+  const gamepadControls = new GamepadControls({
+    keyPressed: (keyCode) => {
+      gameCanvas.keyPressed(keyCode)
+      render()
+    },
+    keyReleased: (keyCode) => gameCanvas.keyReleased(keyCode),
+    back: () => {
+      handleBack()
+      render()
+    },
+  })
+
+  function computeDisplayZoom(width: number, height: number): number {
+    const zoomOption = menuManager.getZoom()
+
+    if (zoomOption < FIXED_ZOOM_COUNT) {
+      return zoomOption + 1
+    }
+
+    const zoom = Math.round(Math.min(width / AUTO_ZOOM_REFERENCE_WIDTH, height / AUTO_ZOOM_REFERENCE_HEIGHT))
+    return Math.max(AUTO_ZOOM_MIN, Math.min(AUTO_ZOOM_MAX, zoom))
+  }
+
   function resize(): void {
-    const rect = root.getBoundingClientRect()
-    let width = Math.floor(rect.width)
-    let height = Math.floor(rect.height)
+    // The canvas fills the root, so its client box is exactly the CSS size the
+    // backing store has to cover. visualViewport is only used as a resize trigger:
+    // during pinch-zoom-out it can be larger than the layout box, and sizing from it
+    // would make the canvas backing store larger than the displayed element.
+    let width = root.clientWidth
+    let height = root.clientHeight
 
     if (width <= 0 || height <= 0) {
-      width = window.innerWidth
-      height = window.innerHeight
+      const rect = root.getBoundingClientRect()
+      width = Math.floor(rect.width) || window.innerWidth
+      height = Math.floor(rect.height) || window.innerHeight
     }
 
-    if (window.visualViewport !== null) {
-      width = Math.max(width, Math.floor(window.visualViewport.width))
-      height = Math.max(height, Math.floor(window.visualViewport.height))
-    }
-
-    gameCanvas.resize(width, height, menuManager.getZoom())
+    gameCanvas.resize(width, height, computeDisplayZoom(width, height), window.devicePixelRatio || 1)
+    menuManager.resizeMenus()
     gamePhysics.setMinimalScreenWH(Math.min(gameCanvas.getWidth(), gameCanvas.getHeight()))
+    state.lastZoomOption = menuManager.getZoom()
+    state.lastDevicePixelRatio = window.devicePixelRatio || 1
+  }
+
+  function displayChanged(): boolean {
+    return menuManager.getZoom() !== state.lastZoomOption || (window.devicePixelRatio || 1) !== state.lastDevicePixelRatio
   }
 
   function render(): void {
@@ -275,7 +335,9 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
   menuManager.showMenuScreen(0)
 
   function loop(now: number): void {
-    if (menuManager.getZoom() !== gameCanvas.getZoom()) {
+    gamepadControls.poll()
+
+    if (displayChanged()) {
       resize()
     }
 
@@ -343,10 +405,16 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
 
   window.addEventListener('resize', handleResize)
   window.visualViewport?.addEventListener('resize', handleResize)
+  document.addEventListener('fullscreenchange', handleResize)
 
   window.addEventListener('keydown', (event) => {
     let handled = false
     const keyCode = browserKeyCodeToGameKeyCode(event.code)
+
+    if (event.code === 'KeyF' && !event.repeat) {
+      toggleFullscreen()
+      handled = true
+    }
 
     if (event.code === 'Escape') {
       handled = handleBack()

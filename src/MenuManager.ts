@@ -103,7 +103,7 @@ export class MenuManager implements IMenuManager {
   private isDisabledBikeSprite = 0
   private inputMode = 0
   private isDisableLookAhead = 0
-  private zoomIndex = 0
+  private zoomIndex = 4
   private selectedTrackIndex = 0
   private selectedLevelIndex = 0
   private selectedLeagueIndex = 0
@@ -111,7 +111,7 @@ export class MenuManager implements IMenuManager {
   private reservedSetting15 = 0
   private toggleOptionNames: string[] = []
   private inputModeNames: string[] = []
-  private readonly zoomNames = ['1x', '2x', '3x', '4x']
+  private readonly zoomNames = ['1x', '2x', '3x', '4x', 'Auto']
   private readonly spacerTextRender: TextRender
 
   currentGameMenu: GameMenu | null = null
@@ -381,10 +381,10 @@ export class MenuManager implements IMenuManager {
         this.addTextRender(this.gameMenuOptions2, 'Default: <On>. Turns on and off the shadows.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Driver Sprite: On / Off')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses a texture for the driver. <Off> uses line graphics.')
+        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses illustrated vector artwork for the driver. <Off> uses line graphics.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Bike Sprite: On / Off')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses a texture for the bike. <Off> uses line graphics.')
+        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses illustrated vector artwork for the bike. <Off> uses line graphics.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Input: Keyset 1,2,3 ')
         this.addTextRender(this.gameMenuOptions2, 'Default: <1>. Determines which type of input should be used when playing. See "Keys" in the help menu for more info.')
@@ -392,8 +392,8 @@ export class MenuManager implements IMenuManager {
         this.addTextRender(this.gameMenuOptions2, 'Look ahead: On/Off')
         this.addTextRender(this.gameMenuOptions2, 'Default: <On>. Turns on and off smart camera movement.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
-        this.addTextRender(this.gameMenuOptions2, 'Zoom: 1x,2x,3x,4x')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <1x>. Enlarges the game graphics.')
+        this.addTextRender(this.gameMenuOptions2, 'Zoom: Auto, 1x, 2x, 3x, 4x')
+        this.addTextRender(this.gameMenuOptions2, 'Default: <Auto>. Scales the game world to the screen so the bike stays a comfortable size. 1x to 4x force a fixed scale.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Clear highscore')
         this.addTextRender(this.gameMenuOptions2, 'Lets you clear the highscores. Here you can also do a "Full Reset" which will reset the game to original state (clear settings, highscores, unlocked levels and leagues).')
@@ -568,6 +568,10 @@ export class MenuManager implements IMenuManager {
     this.micro.gameCanvas?.repaint()
   }
 
+  resizeMenus(): void {
+    GameMenu.resizeAll(this.micro)
+  }
+
   getCanvasHeight(): number {
     return this.micro.gameCanvas?.getHeight() ?? 0
   }
@@ -652,15 +656,16 @@ export class MenuManager implements IMenuManager {
   }
 
   private fillCanvasWithImage(graphics: Graphics): void {
-    if (this.rasterImage === null || this.rasterImage.getWidth() === 0 || this.rasterImage.getHeight() === 0) {
+    const image = this.rasterImage
+    const gameCanvas = this.micro.gameCanvas
+    if (image === null || gameCanvas === null || image.getWidth() === 0 || image.getHeight() === 0) {
       return
     }
 
-    for (let y = 0; y < this.getCanvasHeight(); y += this.rasterImage.getHeight()) {
-      for (let x = 0; x < this.getCanvasWidth(); x += this.rasterImage.getWidth()) {
-        graphics.drawImage(this.rasterImage, x, y, Graphics.LEFT | Graphics.TOP)
-      }
-    }
+    // The dither overlay is screen furniture, not part of the world: one source
+    // pixel stays one CSS pixel, so zooming the bike in does not blow the pattern
+    // up into large checkers.
+    graphics.fillRectWithImagePattern(image, gameCanvas.getWidth(), gameCanvas.getHeight(), 1 / gameCanvas.getZoom())
   }
 
   processKeyCode(keyCode: number): void {
@@ -1082,7 +1087,7 @@ export class MenuManager implements IMenuManager {
   }
 
   getZoom(): number {
-    return (this.zoomSetting?.getCurrentOptionPos() ?? 0) + 1
+    return this.zoomSetting?.getCurrentOptionPos() ?? this.zoomIndex
   }
 
   setFinishTime(var1: number): void {
@@ -1150,7 +1155,7 @@ export class MenuManager implements IMenuManager {
     this.driverSpriteSetting?.setCurrentOptionPos(0)
     this.bikeSpriteSetting?.setCurrentOptionPos(0)
     this.lookAheadSetting?.setCurrentOptionPos(0)
-    this.zoomSetting?.setCurrentOptionPos(0)
+    this.zoomSetting?.setCurrentOptionPos(4)
     this.settingsStringLeague?.setCurrentOptionPos(0)
     this.settingsStringLeague?.setAvailableOptions(0)
     this.settingStringLevel?.setCurrentOptionPos(0)

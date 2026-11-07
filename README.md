@@ -38,7 +38,9 @@ The project is based on the C++ & SDL2 port: [gravity_defied_cpp](https://github
 
 ## Display
 
-On a large screen the bike and the track can look small. `Options > Zoom` enlarges the game graphics from 1x to 4x. The choice is saved with the other options.
+The canvas renders at the screen's device pixel ratio. The bike, blue rider, wheels, flags and helmet cursor use scalable vector artwork with continuous rotation, so they stay sharp on Retina and other high-DPI displays. The original logo and splash artwork are retained. The Driver sprite and Bike sprite options switch between detailed vector artwork and the original simplified line graphics. On a large screen the bike and the track can look small: `Options > Zoom` controls the size of the game world. `Auto` (the default) scales the playfield to the screen, while `1x` to `4x` force a fixed scale. The choice is saved with the other options.
+
+World zoom stays the same on displays with fractional pixel ratios (for example 125% or 150% OS scaling). Extremely large screens may use a slightly reduced internal resolution to keep the game fast.
 
 ## Disclaimer
 
