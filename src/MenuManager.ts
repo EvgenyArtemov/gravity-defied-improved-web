@@ -15,7 +15,6 @@ import { Graphics } from './lcdui/Graphics.ts'
 import { Image } from './lcdui/Image.ts'
 import { RecordStore } from './rms/RecordStore.ts'
 import { Time } from './utils/Time.ts'
-import RASTER_URL from './assets/raster.png?url'
 
 export class MenuManager implements IMenuManager {
   private readonly persistedStateBuffer = new Int8Array(19)
@@ -90,7 +89,6 @@ export class MenuManager implements IMenuManager {
   private recordStore: RecordStore | null = null
   private recordStoreRecordId = -1
   private isRecordStoreOpened = false
-  private rasterImage: Image | null = null
   private textRenderCodeBrewLink: TextRender | null = null
   private resumeLevelIndex = 0
   private resumeTrackIndex = 0
@@ -425,7 +423,6 @@ export class MenuManager implements IMenuManager {
         this.finishOkAction = new SettingsStringRender('Ok', 0, this, [], false, this.micro, this.gameMenuMain, true)
         this.finishNameAction = new SettingsStringRender(`Name - ${this.makeString(this.playerNameBytes)}`, 0, this, [], false, this.micro, this.gameMenuMain, true)
         this.openMenu(this.gameMenuMain, false)
-        this.rasterImage = Image.fromSrc(RASTER_URL)
         return
       default:
         return
@@ -653,22 +650,9 @@ export class MenuManager implements IMenuManager {
   renderCurrentMenu(var1: Graphics): void {
     if (this.currentGameMenu !== null && !this.isOpeningPauseMenu) {
       this.micro.gameCanvas?.drawGame(var1)
-      this.fillCanvasWithImage(var1)
+      this.micro.gameCanvas?.drawMenuBackdrop()
       this.currentGameMenu.render(var1)
     }
-  }
-
-  private fillCanvasWithImage(graphics: Graphics): void {
-    const image = this.rasterImage
-    const gameCanvas = this.micro.gameCanvas
-    if (image === null || gameCanvas === null || image.getWidth() === 0 || image.getHeight() === 0) {
-      return
-    }
-
-    // The dither overlay is screen furniture, not part of the world: one source
-    // pixel stays one CSS pixel, so zooming the bike in does not blow the pattern
-    // up into large checkers.
-    graphics.fillRectWithImagePattern(image, gameCanvas.getWidth(), gameCanvas.getHeight(), 1 / gameCanvas.getZoom())
   }
 
   processKeyCode(keyCode: number): void {

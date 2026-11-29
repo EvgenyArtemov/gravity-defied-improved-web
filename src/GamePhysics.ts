@@ -1183,7 +1183,8 @@ export class GamePhysics {
   }
 
   renderGame(gameCanvas: GameCanvas): void {
-    gameCanvas.clearScreenWithWhite()
+    gameCanvas.renderEnvironment(this.levelLoader, this.motoComponents[0].xF16 / 16384,
+      this.motoComponents[0].yF16 / 16384, LevelLoader.isEnabledPerspective, LevelLoader.isEnabledShadows)
     let xxF16 = this.motoComponents[3].xF16 - this.motoComponents[4].xF16
     let yyF16 = this.motoComponents[3].yF16 - this.motoComponents[4].yF16
     const maxAbs = GamePhysics.getSmthLikeMaxAbs(xxF16, yyF16)
@@ -1202,10 +1203,6 @@ export class GamePhysics {
         var8 = var9
       }
       this.levelLoader.gameLevel?.setShadowProjectionRange(var7, var8)
-    }
-
-    if (LevelLoader.isEnabledPerspective) {
-      this.levelLoader.renderLevel3D(gameCanvas, this.motoComponents[0].xF16, this.motoComponents[0].yF16)
     }
 
     if (this.isRenderMotoWithSprites) {
@@ -1230,6 +1227,6 @@ export class GamePhysics {
       this.renderMotoAsLines(gameCanvas, xxF16, yyF16, var5, xxF16)
     }
 
-    this.levelLoader.renderTrackNearestLine(gameCanvas)
+    gameCanvas.renderEnvironmentForeground()
   }
 }

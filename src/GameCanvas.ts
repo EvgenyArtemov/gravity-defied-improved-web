@@ -1,3 +1,6 @@
+import { EnvironmentRenderer } from './EnvironmentRenderer.ts'
+import type { EnvironmentFrame } from './EnvironmentRenderer.ts'
+import type { LevelLoader } from './LevelLoader.ts'
 import { RetroArtwork } from './RetroArtwork.ts'
 import { VectorArtwork, trialsGrips } from './VectorArtwork.ts'
 import type { MenuManager } from './MenuManager.ts'
@@ -18,6 +21,7 @@ type GameCanvasAssetCaches = {
   logoImage: Image
   spritesImage: Image
   retroArtwork: RetroArtwork
+  environment: EnvironmentRenderer
 }
 
 type DisplayMetrics = {
@@ -37,6 +41,8 @@ export class GameCanvas {
   static readonly spriteSizeY = [15, 15, 4, 4, 3, 10, 10, 10, 8, 8, 6, 6, 6, 6, 6, 6, 11, 22]
 
   private readonly artwork: VectorArtwork
+  private readonly environment: EnvironmentRenderer
+  private environmentFrame: EnvironmentFrame | null = null
   private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   private readonly graphics: Graphics
@@ -99,11 +105,13 @@ export class GameCanvas {
       logoImage,
       spritesImage,
       retroArtwork,
+      environment,
     ] = await Promise.all([
       Image.load(SPLASH_URL),
       Image.load(LOGO_URL),
       Image.load(SPRITES_URL),
       RetroArtwork.create(),
+      EnvironmentRenderer.create(),
     ])
 
     return new GameCanvas(canvas, micro, {
@@ -111,6 +119,7 @@ export class GameCanvas {
       logoImage,
       spritesImage,
       retroArtwork,
+      environment,
     })
   }
 
@@ -121,6 +130,7 @@ export class GameCanvas {
     }
 
     this.artwork = new VectorArtwork(assetCaches.retroArtwork)
+    this.environment = assetCaches.environment
     this.canvas = canvas
     this.ctx = ctx
     this.graphics = new Graphics(ctx)
@@ -163,6 +173,7 @@ export class GameCanvas {
     this.width = metrics.width
     this.height = metrics.height
     this.height2 = metrics.height
+    this.graphics.setClip(0, 0, metrics.width, metrics.height)
     this.canvas.dataset.zoom = String(metrics.zoom)
     this.canvas.dataset.pixelRatio = String(metrics.pixelRatio)
     this.canvas.dataset.renderScale = String(metrics.renderScale)
@@ -523,6 +534,33 @@ export class GameCanvas {
     })
   }
 
+  renderEnvironment(loader: LevelLoader, riderX: number, riderY: number, perspective: boolean, shadows: boolean): void {
+    if (!loader.gameLevel) { this.clearScreenWithWhite();this.environmentFrame = null;return }
+    const frame: EnvironmentFrame = { level: loader.gameLevel, revision: loader.viewRevision,
+      difficulty: loader.currentLeagueIndex, track: loader.currentTrackIndex,
+      width: this.width, height: this.height2, zoom: this.zoom, pixelRatio: this.pixelRatio,
+      dx: this.dx, dy: this.dy, riderX, riderY, perspective, shadows, overview: this.trackOverview !== null }
+    this.environmentFrame = frame
+    this.graphics.drawVector(0, 0, 0, ctx => this.environment.draw(ctx, frame))
+  }
+
+  renderEnvironmentForeground(): void {
+    const frame = this.environmentFrame
+    if (!frame) return
+    this.graphics.drawVector(0, 0, 0, ctx => this.environment.drawEdge(ctx, frame))
+    const level = frame.level
+    const start = level.pointPositions[level.startFlagPoint], finish = level.pointPositions[level.finishFlagPoint]
+    if (start) this.renderStartFlag(start[0] / 8192, start[1] / 8192 + (frame.perspective ? 8 : 0))
+    if (finish) this.renderFinishFlag(finish[0] / 8192, finish[1] / 8192 + (frame.perspective ? 8 : 0))
+  }
+
+  drawMenuBackdrop(): void {
+    this.graphics.drawVector(0, 0, 0, ctx => {
+      ctx.fillStyle = 'rgba(239, 235, 222, 0.86)'
+      ctx.fillRect(0, 0, this.width, this.height2)
+    })
+  }
+
   clearScreenWithWhite(): void {
     this.graphics.setColor(255, 255, 255)
     this.graphics.fillRect(0, 0, this.width, this.height2)
@@ -621,7 +659,11 @@ export class GameCanvas {
       this.width /= hudScale
       this.height2 /= hudScale
       this.graphics.setClip(0, 0, this.width, this.height2)
-      if (this.isDrawingTime) this.drawTime(this.micro.gameTimeMs / 10)
+      if (this.isDrawingTime) {
+        this.ctx.fillStyle = 'rgba(241, 237, 222, 0.88)'
+        this.ctx.fillRect(Math.max(0, this.width - 96), this.height2 - 27, 96, 23)
+        this.drawTime(this.micro.gameTimeMs / 10)
+      }
       this.drawTimerMessage()
       this.drawProgressBar(this.gamePhysics.getProgressF16(), false)
     } finally {
