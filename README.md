@@ -5,7 +5,7 @@
 This is a web browser port of Gravity Defied, written in TypeScript using Vite as the build tool. The project includes all the features of the original game and runs directly in modern web browsers.
 
 🎮 **Play online:**  
-https://yurkagon.github.io/gravity-defied-web/
+https://evgenyartemov.github.io/gravity-defied-improved-web/
 
 ![Preview](preview.gif)
 
@@ -80,6 +80,17 @@ npm run build
 ```
 
 The built files will be in the `dist` directory.
+
+### GitHub Pages deployment
+
+In the repository's **Settings > Pages > Build and deployment**, set **Source** to **GitHub Actions**.
+The workflow in `.github/workflows/deploy.yml` builds and deploys the game on every push to `main`.
+You can also run it manually from the **Actions** tab using **Deploy to GitHub Pages > Run workflow**.
+
+The deployed URL is https://evgenyartemov.github.io/gravity-defied-improved-web/.
+To build locally with the repository's Pages path, run `npm run build:gh-pages`.
+Regular builds and the development server use `/`.
+Deployment uses GitHub's built-in token; no additional secrets or `gh-pages` branch are needed.
 
 ### Preview
 
