@@ -1,3 +1,4 @@
+import { RetroArtwork } from './RetroArtwork.ts'
 import { VectorArtwork, trialsGrips } from './VectorArtwork.ts'
 import type { MenuManager } from './MenuManager.ts'
 import { Micro } from './Micro.ts'
@@ -16,6 +17,7 @@ type GameCanvasAssetCaches = {
   splashImage: Image
   logoImage: Image
   spritesImage: Image
+  retroArtwork: RetroArtwork
 }
 
 type DisplayMetrics = {
@@ -34,7 +36,7 @@ export class GameCanvas {
   static readonly spriteSizeX = [15, 15, 8, 8, 3, 6, 6, 6, 7, 7, 12, 12, 12, 12, 12, 12, 16, 17]
   static readonly spriteSizeY = [15, 15, 4, 4, 3, 10, 10, 10, 8, 8, 6, 6, 6, 6, 6, 6, 11, 22]
 
-  private readonly artwork = new VectorArtwork()
+  private readonly artwork: VectorArtwork
   private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   private readonly graphics: Graphics
@@ -85,6 +87,10 @@ export class GameCanvas {
   logoImage: Image | null
   private detailedBike = false
   private trialsBikeScale = 1
+  private trialsFrontAxle = { x: 28, y: 0, crashed: false }
+  private trialsBody = { x: 0, y: 0, angle: 0 }
+  private trialsControls: ReturnType<typeof trialsGrips> | null = null
+  private trialsFootpeg = { x: 0, y: 0 }
   spritesImage: Image
 
   static async create(canvas: HTMLCanvasElement, micro: Micro): Promise<GameCanvas> {
@@ -92,16 +98,19 @@ export class GameCanvas {
       splashImage,
       logoImage,
       spritesImage,
+      retroArtwork,
     ] = await Promise.all([
       Image.load(SPLASH_URL),
       Image.load(LOGO_URL),
       Image.load(SPRITES_URL),
+      RetroArtwork.create(),
     ])
 
     return new GameCanvas(canvas, micro, {
       splashImage,
       logoImage,
       spritesImage,
+      retroArtwork,
     })
   }
 
@@ -111,6 +120,7 @@ export class GameCanvas {
       throw new Error('Canvas 2D context is not available')
     }
 
+    this.artwork = new VectorArtwork(assetCaches.retroArtwork)
     this.canvas = canvas
     this.ctx = ctx
     this.graphics = new Graphics(ctx)
@@ -314,7 +324,7 @@ export class GameCanvas {
   }
 
   renderRiderArms(shoulderX: number, shoulderY: number, forkX: number, forkY: number, axleX: number, axleY: number): void {
-    const grips = trialsGrips(forkX, forkY, axleX, axleY, this.trialsBikeScale)
+    const grips = this.trialsControls ?? trialsGrips(forkX, forkY, axleX, axleY, this.trialsBikeScale)
     const drawArm = (sx: number, sy: number, hx: number, hy: number, far: boolean) => {
       const dx = hx - sx
       const dy = hy - sy
@@ -365,6 +375,46 @@ export class GameCanvas {
 
   drawForthSpriteByCenter(centerX: number, centerY: number): void {
     this.graphics.drawVector(this.addDx(centerX), this.addDy(centerY), 0, (ctx) => this.artwork.contact(ctx))
+  }
+
+  getRiderBootPose(ankleX: number, ankleY: number, kneeX: number, kneeY: number, bodyAngle: number, attached: boolean): { x: number; y: number; angle: number; ankleX: number; ankleY: number } {
+    const offset = this.artwork.bootAnkleOffset()
+    let angle = bodyAngle
+    let x = this.trialsFootpeg.x, y = this.trialsFootpeg.y
+    if (!attached) {
+      const cos = Math.cos(angle), sin = Math.sin(angle)
+      x = ankleX - (cos * offset.x - sin * offset.y)
+      y = ankleY + sin * offset.x + cos * offset.y
+    }
+    // Fit the calf toward the knee while keeping the sole seated on the peg.
+    for (let i = 0; i < 4 && attached; i++) {
+      const cos = Math.cos(angle), sin = Math.sin(angle)
+      ankleX = x + cos * offset.x - sin * offset.y
+      ankleY = y - sin * offset.x - cos * offset.y
+      const target = Math.atan2(kneeX - ankleX, kneeY - ankleY)
+      const bend = Math.atan2(Math.sin(target - bodyAngle), Math.cos(target - bodyAngle))
+      angle = bodyAngle + Math.max(-0.6, Math.min(0.6, bend))
+    }
+    const cos = Math.cos(angle), sin = Math.sin(angle)
+    return { x, y, angle, ankleX: x + cos * offset.x - sin * offset.y, ankleY: y - sin * offset.x - cos * offset.y }
+  }
+
+  renderRiderBoot(x: number, y: number, angle: number): void {
+    this.graphics.drawVector(this.addDx(x), this.addDy(y), angle, (ctx) => this.artwork.boot(ctx))
+  }
+
+  drawRiderHead(shoulderX: number, shoulderY: number, headX: number, headY: number, angleF16: number): void {
+    // Keep the illustrated neck short as the legacy pose tables lean forward.
+    const dx = headX - shoulderX, dy = headY - shoulderY
+    const distance = Math.hypot(dx, dy)
+    const scale = distance > 5 ? 5 / distance : 1
+    const x = shoulderX + dx * scale, y = shoulderY + dy * scale
+    this.graphics.drawVector(this.addDx(shoulderX), this.addDy(shoulderY), Math.atan2(-dy, dx), (ctx) => {
+      const length = distance * scale
+      ctx.beginPath();ctx.moveTo(0, -0.85);ctx.lineTo(length, -0.7);ctx.lineTo(length, 0.7);ctx.lineTo(0, 0.85);ctx.closePath()
+      ctx.fillStyle = '#9c8267';ctx.fill()
+    })
+    this.drawHelmet(x, y, angleF16)
   }
 
   drawHelmet(x: number, y: number, angleF16: number): void {
@@ -440,18 +490,36 @@ export class GameCanvas {
     })
   }
 
-  renderTrialsBike(rearX: number, rearY: number, frontX: number, frontY: number, forkX: number, forkY: number, crashed: boolean): void {
-    const dx = frontX - rearX
-    const dy = rearY - frontY
-    const distance = Math.hypot(dx, dy)
-    if (distance < 0.01) return
-    const scale = distance / 28
-    this.trialsBikeScale = scale
-    const localForkX = ((forkX - rearX) * dx + (rearY - forkY) * dy) / distance / scale
-    const localForkY = (-(forkX - rearX) * dy + (rearY - forkY) * dx) / distance / scale
-    this.graphics.drawVector(this.addDx(rearX), this.addDy(rearY), Math.atan2(dy, dx), (ctx) => {
-      ctx.scale(scale, scale)
-      this.artwork.trialsBike(ctx, localForkX, localForkY, crashed)
+  renderTrialsBike(rearX: number, rearY: number, frontX: number, frontY: number, forkX: number, forkY: number, frameRearX: number, frameRearY: number, crashed: boolean): void {
+    // The steering head and rear frame joint define a rigid chassis. Wheel
+    // movement changes suspension length, never the body's scale or controls.
+    const frameX = forkX - frameRearX, frameY = forkY - frameRearY
+    const length = Math.hypot(frameX, frameY)
+    if (length < 0.01) return
+    const forwardX = frameX / length, forwardY = frameY / length
+    const upX = -forwardY, upY = forwardX
+    const originX = forkX - forwardX * 22 - upX * 12
+    const originY = forkY - forwardY * 22 - upY * 12
+    this.trialsBikeScale = 1
+    this.trialsFootpeg = { x: originX + forwardX * 9 + upX * 2.6,
+      y: originY + forwardY * 9 + upY * 2.6 }
+    this.trialsControls = trialsGrips(forkX, forkY, originX + forwardX * 28, originY + forwardY * 28)
+    const axleX = (frontX - originX) * forwardX + (frontY - originY) * forwardY
+    const axleY = -((frontX - originX) * upX + (frontY - originY) * upY)
+    const rearAxleX = (rearX - originX) * forwardX + (rearY - originY) * forwardY
+    const rearAxleY = -((rearX - originX) * upX + (rearY - originY) * upY)
+    this.trialsFrontAxle = { x: axleX, y: axleY, crashed }
+    this.trialsBody = { x: originX, y: originY, angle: Math.atan2(-forwardY, forwardX) }
+    this.graphics.drawVector(this.addDx(originX), this.addDy(originY), this.trialsBody.angle, (ctx) => {
+      this.artwork.trialsBike(ctx, 22, -12, crashed, axleX, axleY, rearAxleX, rearAxleY)
+    })
+  }
+
+  renderTrialsWheelOverlays(): void {
+    const { x, y, angle } = this.trialsBody
+    this.graphics.drawVector(this.addDx(x), this.addDy(y), angle, (ctx) => {
+      this.artwork.rearFender(ctx)
+      if (!this.trialsFrontAxle.crashed) this.artwork.nearFork(ctx, this.trialsFrontAxle.x, this.trialsFrontAxle.y)
     })
   }
 

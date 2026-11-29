@@ -1,3 +1,5 @@
+import type { RetroArtwork } from './RetroArtwork.ts'
+
 /** Shared grip positions keep the hands attached to the fork-mounted bar. */
 export function trialsGrips(forkX: number, forkY: number, axleX: number, axleY: number, scale = 1) {
   const length = Math.hypot(forkX - axleX, forkY - axleY) || 1
@@ -13,6 +15,9 @@ export function trialsGrips(forkX: number, forkY: number, axleX: number, axleY: 
 
 /** Resolution-independent artwork. Coordinates are logical game pixels. */
 export class VectorArtwork {
+  private readonly retro: RetroArtwork | null
+  constructor(retro: RetroArtwork | null = null) { this.retro = retro }
+
   private readonly paths = new Map<string, Path2D>()
   private readonly spokePaths = new Map<string, Path2D>()
 
@@ -44,6 +49,7 @@ export class VectorArtwork {
   }
 
   helmet(ctx: CanvasRenderingContext2D): void {
+    if (this.retro) { this.retro.helmet(ctx); return }
     this.shape(ctx, 'M-3.7 1 Q-5-4-1-5 Q3-6 4-2 L3.6 2.5 0 3.4-2.7 2.5Z', this.paint(ctx, '#f9fafc', '#899daf'))
     this.shape(ctx, 'M0-2.6 4-2 4.2-.1 1.3.8-.8-.5Z', this.paint(ctx, '#9bdfed', '#1e4054'), '#263a48', 0.35)
     this.shape(ctx, 'M-3.5-2.7 Q-1-5 1.4-4.2 L.8-3.2 Q-1.7-3.8-3.5-1.4Z', '#da403b', '#da403b', 0.15)
@@ -51,6 +57,7 @@ export class VectorArtwork {
   }
 
   segment(ctx: CanvasRenderingContext2D, length: number, kind: number, pivot: number): void {
+    if (this.retro) { this.retro.segment(ctx, length, kind, pivot); return }
     // The local x axis follows the actual joint segment, not a sprite frame.
     const thickness = kind === 2 ? 3.5 : kind === 1 ? 2.6 : 1.8
     ctx.translate(-length * pivot, 0)
@@ -65,6 +72,7 @@ export class VectorArtwork {
   }
 
   arm(ctx: CanvasRenderingContext2D, length: number, forearm: boolean, far: boolean): void {
+    if (this.retro) { this.retro.arm(ctx, length, forearm, far); return }
     const shoulder = forearm ? 0.95 : 1.2
     const wrist = forearm ? 0.6 : 0.95
     ctx.beginPath()
@@ -84,6 +92,7 @@ export class VectorArtwork {
   }
 
   glove(ctx: CanvasRenderingContext2D, far: boolean): void {
+    if (this.retro) { this.retro.glove(ctx, far); return }
     this.shape(ctx, 'M-1.1-.65 Q-.4-1.05 .7-.7 L1-.2 .8.65 Q0 1-1 .35Z', far ? '#384957' : '#e8e9e4', '#283a46', 0.18)
     this.shape(ctx, 'M-.8-.45 .25-.6 .6-.2 .25.1-.7 0Z', '#354958', '#354958', 0.08)
     ctx.strokeStyle = far ? '#71828d' : '#8b999f'
@@ -92,7 +101,9 @@ export class VectorArtwork {
   }
 
   /** Seatless TXT-style trials chassis, in a 28-unit wheelbase. */
-  trialsBike(ctx: CanvasRenderingContext2D, forkX: number, forkY: number, crashed: boolean): void {
+  trialsBike(ctx: CanvasRenderingContext2D, forkX: number, forkY: number, crashed: boolean, axleX = 28, axleY = 0, rearAxleX = 0, rearAxleY = 0): void {
+    if (this.retro) { this.retro.swingarm(ctx, rearAxleX, rearAxleY); this.retro.chassis(ctx) }
+    else {
     // Swingarm, chain, and compact rear suspension sit behind the engine.
     this.shape(ctx, 'M0-.5 12-5.3 13-3.7 1 .7Z', '#abb2b5', '#43494d', 0.25)
     ctx.strokeStyle = '#4c5050'
@@ -145,42 +156,52 @@ export class VectorArtwork {
     ctx.lineWidth = 0.35
     ctx.stroke(this.path('M19.2-10.6 18.7-8.1 M19.8-10.9 19.4-8.6 M20.3-11.2 20-9.2'))
 
+    }
     if (!crashed) {
       // Both fork legs follow the simulated steering joint and front axle.
       ctx.strokeStyle = '#363b3d'
       ctx.lineWidth = 1.15
-      ctx.beginPath();ctx.moveTo(forkX, forkY);ctx.lineTo(28, 0);ctx.stroke()
+      ctx.beginPath();ctx.moveTo(forkX, forkY);ctx.lineTo(axleX, axleY);ctx.stroke()
       ctx.strokeStyle = '#d0b46a'
       ctx.lineWidth = 0.7
-      ctx.beginPath();ctx.moveTo(forkX, forkY);ctx.lineTo(forkX * 0.45 + 28 * 0.55, forkY * 0.45);ctx.stroke()
+      ctx.beginPath();ctx.moveTo(forkX, forkY);ctx.lineTo(forkX * 0.45 + axleX * 0.55, forkY * 0.45 + axleY * 0.55);ctx.stroke()
       ctx.strokeStyle = '#c4cbd0'
       ctx.lineWidth = 0.6
-      ctx.beginPath();ctx.moveTo(forkX * 0.48 + 28 * 0.52, forkY * 0.48);ctx.lineTo(28, 0);ctx.stroke()
-      ctx.save()
-      ctx.translate(forkX, forkY)
-      ctx.rotate(Math.atan2(forkY, forkX - 28) + Math.PI / 2)
-      // Short clamps and a swept aluminium trials bar, with two visible grips.
-      this.shape(ctx, 'M-.55-.2 .55-.2 .5-1.5-.5-1.5Z', '#6c777d', '#343d43', 0.16)
-      ctx.strokeStyle = '#7b858b';ctx.lineWidth = 0.42
-      ctx.stroke(this.path('M0-1.3 0-2.6 Q0-3.55-1.25-3.75 L-3.65-4.2 M0-2.6 Q.55-3.6-.55-4.05 L-2.8-4.7'))
-      ctx.strokeStyle = '#e0e4e4';ctx.lineWidth = 0.15
-      ctx.stroke(this.path('M-.12-1.5-.12-2.6 Q-.12-3.4-1.3-3.6 L-2.2-3.8'))
-      ctx.strokeStyle = '#26343c';ctx.lineWidth = 0.65
-      ctx.stroke(this.path('M-3.65-4.2-2-4.2 M-2.85-4.65-1.25-4.65'))
-      ctx.strokeStyle = '#bdc5c7';ctx.lineWidth = 0.18
-      ctx.stroke(this.path('M-3.1-4.7 Q-2.15-5.4-1.1-4.8'))
-      ctx.restore()
+      ctx.beginPath();ctx.moveTo(forkX * 0.48 + axleX * 0.52, forkY * 0.48 + axleY * 0.52);ctx.lineTo(axleX, axleY);ctx.stroke()
+      if (!this.retro) {
       this.shape(ctx, 'M20.8-13.3 22.7-13.7 24-10 22-10Z', '#faf9f5', '#c4c6c4', 0.2)
       this.shape(ctx, 'M21.5-12.8 22.5-13 23.1-11.2 22.3-11Z', '#e3212d', '#e3212d', 0.1)
+      }
+      ctx.save()
+      ctx.translate(forkX, forkY)
+      ctx.rotate(-Math.atan2(6, 12))
+      if (this.retro) this.retro.frontPlate(ctx)
+      // Draw the complete riser/bar above the number plate, then wrap the grips
+      // with the hands later. A dark silhouette keeps the metal legible on sky.
+      this.shape(ctx, 'M-.65.25 .65.25 .55-1.5-.55-1.5Z', '#69747b', '#273138', 0.22)
+      const bar = this.path('M0 0 0-2.55 Q0-3.55-1.25-3.75 L-4.1-4.2 M0-2.55 Q.55-3.6-.55-4.05 L-3.2-4.65')
+      ctx.lineJoin = 'round';ctx.lineCap = 'round'
+      ctx.strokeStyle = '#303a40';ctx.lineWidth = 0.9;ctx.stroke(bar)
+      ctx.strokeStyle = '#bcc3c5';ctx.lineWidth = 0.38;ctx.stroke(bar)
+      ctx.strokeStyle = '#657078';ctx.lineWidth = 0.3
+      ctx.stroke(this.path('M0-2.25-1.9-3.85'))
+      ctx.strokeStyle = '#202a30';ctx.lineWidth = 0.75
+      ctx.stroke(this.path('M-4.1-4.2-1.8-4.2 M-3.2-4.65-1.1-4.65'))
+      ctx.strokeStyle = '#bcc5c9';ctx.lineWidth = 0.2
+      ctx.stroke(this.path('M-3.4-4.8 Q-2.3-5.6-1.1-4.8'))
+      ctx.restore()
       // Mount the mudguard to the fork above the axle. Its circular profile
       // follows the tire instead of forming a flat wing across the wheel.
       ctx.save()
-      ctx.translate(28, 0)
-      ctx.rotate(Math.atan2(forkY, forkX - 28) + Math.PI / 2)
+      ctx.translate(axleX, axleY)
+      ctx.rotate(-Math.atan2(6, 12))
+      if (this.retro) this.retro.fender(ctx)
+      else {
       this.shape(ctx, 'M-4.9-6.25 C-2.1-8.45 1.65-8.6 4.45-6.9 L6.1-5.25 5.9-5.15 4.2-6.55 C1.55-8.1-2-8-4.75-5.95Z', '#e92330', '#971b25', 0.18)
       ctx.strokeStyle = '#ff8b8c'
       ctx.lineWidth = 0.14
       ctx.stroke(this.path('M-3.8-6.9 Q0-8.9 3.5-7.3'))
+      }
       ctx.strokeStyle = '#555d60'
       ctx.lineWidth = 0.35
       ctx.stroke(this.path('M-.5-6.4 0-7.8 .8-7.75'))
@@ -189,6 +210,26 @@ export class VectorArtwork {
     ctx.strokeStyle = '#343a3d'
     ctx.lineWidth = 0.45
     ctx.stroke(this.path('M10.8-3.3 8.9-2.6 7.8-2.7'))
+  }
+
+  nearFork(ctx: CanvasRenderingContext2D, axleX: number, axleY: number): void {
+    // Near-side fork and clamp are in front of the spokes; the far leg was
+    // already drawn with the chassis behind the wheel.
+    ctx.save();ctx.lineCap = 'round'
+    ctx.beginPath();ctx.moveTo(22.25, -12);ctx.lineTo(axleX, axleY)
+    ctx.strokeStyle = '#3b4241';ctx.lineWidth = 1.1;ctx.stroke()
+    ctx.beginPath();ctx.moveTo(22.25, -12);ctx.lineTo(22.25 * 0.45 + axleX * 0.55, -12 * 0.45 + axleY * 0.55)
+    ctx.strokeStyle = '#c2aa69';ctx.lineWidth = 0.72;ctx.stroke()
+    ctx.beginPath();ctx.moveTo(22.25 * 0.48 + axleX * 0.52, -12 * 0.48 + axleY * 0.52);ctx.lineTo(axleX, axleY)
+    ctx.strokeStyle = '#bfc3bd';ctx.lineWidth = 0.75;ctx.stroke()
+    ctx.beginPath();ctx.arc(axleX, axleY, 0.7, 0, Math.PI * 2)
+    ctx.fillStyle = '#b8bcb1';ctx.fill();ctx.strokeStyle = '#4e5854';ctx.lineWidth = 0.16;ctx.stroke()
+    ctx.beginPath();ctx.arc(axleX, axleY, 0.25, 0, Math.PI * 2);ctx.fillStyle = '#4c5550';ctx.fill()
+    ctx.restore()
+  }
+
+  rearFender(ctx: CanvasRenderingContext2D): void {
+    this.retro?.rearFender(ctx)
   }
 
   private spokes(rear: boolean, far: boolean): Path2D {
@@ -211,6 +252,7 @@ export class VectorArtwork {
   }
 
   wheel(ctx: CanvasRenderingContext2D, thin: boolean, angle: number, league: number, rear: boolean): void {
+    if (this.retro) { this.retro.wheel(ctx, thin, angle, league, rear); return }
     const rimRadius = rear ? 4.75 : 5.45
     const outerRadius = thin ? 7 : 7.25
     ctx.save()
@@ -259,6 +301,14 @@ export class VectorArtwork {
     ctx.fillStyle = league === 3 ? '#727eaa' : league > 0 ? '#c32932' : '#727a7e';ctx.fill()
     ctx.beginPath();ctx.arc(0, 0, 0.25, 0, Math.PI * 2)
     ctx.fillStyle = '#d9ddde';ctx.fill()
+  }
+
+  bootAnkleOffset(): { x: number; y: number } {
+    return this.retro?.bootAnkleOffset() ?? { x: -1, y: -1 }
+  }
+
+  boot(ctx: CanvasRenderingContext2D): void {
+    this.retro?.boot(ctx)
   }
 
   contact(ctx: CanvasRenderingContext2D): void {
