@@ -29,6 +29,8 @@ export class MenuManager implements IMenuManager {
   private gameMenuConfirmReset: GameMenu | null = null
   private gameMenuFinished: GameMenu | null = null
   private gameMenuIngame: GameMenu | null = null
+  onOpenEditor?: () => void
+  private editorAction: SettingsStringRender | null = null
   private taskPlayMenu: TimerOrMotoPartOrMenuElem | null = null
   private taskOptions: TimerOrMotoPartOrMenuElem | null = null
   private taskHelp: TimerOrMotoPartOrMenuElem | null = null
@@ -286,6 +288,8 @@ export class MenuManager implements IMenuManager {
         this.taskAbout = new TimerOrMotoPartOrMenuElem('About', this.gameMenuAbout, this)
         this.settingStringExitGame = new SettingsStringRender('Exit Game', 0, this, [], false, this.micro, this.gameMenuMain, true)
         this.gameMenuMain?.addMenuElement(this.taskPlayMenu)
+        this.editorAction = new SettingsStringRender('Level Editor', 0, this, [], false, this.micro, this.gameMenuMain, true)
+        this.gameMenuMain?.addMenuElement(this.editorAction)
         this.gameMenuMain?.addMenuElement(this.taskOptions)
         this.gameMenuMain?.addMenuElement(this.taskHelp)
         this.gameMenuMain?.addMenuElement(this.taskAbout)
@@ -844,6 +848,10 @@ export class MenuManager implements IMenuManager {
   }
 
   handleMenuSelection(menuElement: IGameMenuElement): void {
+    if (menuElement === this.editorAction) {
+      this.onOpenEditor?.()
+      return
+    }
     if (menuElement === this.taskStart) {
       if (
         this.settingStringLevel !== null &&

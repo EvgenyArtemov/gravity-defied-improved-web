@@ -102,15 +102,29 @@ export class LevelLoader {
     return this.currentTrackIndex
   }
 
+  copyArchiveLevel(league: number, track: number): GameLevel {
+    const copy = new GameLevel()
+    this.readArchiveGeometry(copy, league, track)
+    return copy
+  }
+
+  activateLevel(level: GameLevel): void {
+    this.prepareLevelGeometry(level)
+    this.viewRevision++
+  }
+
   readLevelFromArchive(var1: number, var2: number): void {
-    this.levelFileStream.setPos(LevelLoader.levelOffsetInFile[var1 - 1][var2 - 1])
     if (this.gameLevel === null) {
       this.gameLevel = new GameLevel()
     }
 
-    this.gameLevel.load(this.levelFileStream)
-    this.prepareLevelGeometry(this.gameLevel)
-    this.viewRevision++
+    this.readArchiveGeometry(this.gameLevel, var1 - 1, var2 - 1)
+    this.activateLevel(this.gameLevel)
+  }
+
+  private readArchiveGeometry(level: GameLevel, league: number, track: number): void {
+    this.levelFileStream.setPos(LevelLoader.levelOffsetInFile[league][track])
+    level.load(this.levelFileStream)
   }
 
   cacheStartPosition(var1: number): void {

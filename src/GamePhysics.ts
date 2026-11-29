@@ -562,6 +562,8 @@ export class GamePhysics {
         }
 
         if (var5 === 0) {
+          // An overlapping bike can still collide at the smallest fixed-point step.
+          if (var4 - var3 <= 1) return 5
           var4 = (var3 + var4) >> 1
           continue
         }
@@ -572,7 +574,10 @@ export class GamePhysics {
         } else {
           if (var5 === 1) {
             let var6 = 0
+            let remainingAttempts = 64
             do {
+              // Opposing contact normals can keep moving the bike back into contact.
+              if (remainingAttempts-- === 0) return 5
               this.resolveCollision(this.index10)
               var6 = this.detectCollisionForStep(this.index10)
               if (var6 === 0) {

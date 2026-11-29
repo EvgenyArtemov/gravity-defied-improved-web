@@ -2,6 +2,8 @@ import { mobileZoom, worldZoom, WHOLE_TRACK_ZOOM_INDEX } from './Zoom.ts'
 import { GameCanvas } from './GameCanvas.ts'
 import { GamepadControls } from './GamepadControls.ts'
 import { GamePhysics } from './GamePhysics.ts'
+import { LevelEditor } from './LevelEditor.ts'
+import { playableLevel } from './EditorTrack.ts'
 import { LevelLoader } from './LevelLoader.ts'
 import { MenuManager } from './MenuManager.ts'
 import { Micro } from './Micro.ts'
@@ -64,6 +66,40 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
   gamePhysics.applyLoadedSpriteFlags(state.loadedSpriteFlags)
   menuManager.applyLoadedSpriteFlags(state.loadedSpriteFlags)
   gamePhysics.setMode(1)
+
+  const editor = new LevelEditor(root, levelLoader, track => {
+    levelLoader.activateLevel(playableLevel(track))
+    micro.menuToGame()
+    restartTestRide()
+  }, () => {
+    levelLoader.loadLevel(menuManager.getCurrentLevel(), menuManager.getCurrentTrack())
+    restart(false)
+    menuManager.showMenuScreen(0)
+    state.lastMenuStepMs = performance.now()
+    state.wasInGameMenu = true
+    render()
+  })
+  menuManager.onOpenEditor = () => {
+    gameCanvas.resetInputState()
+    editor.open()
+  }
+
+  function restartTestRide(): void {
+    restart(false)
+    state.lastOuterStepMs = performance.now()
+    state.outerAccumulatorMs = 0
+    gamePhysics.syncRenderStateFromSimulation()
+    render()
+  }
+
+  function stopTestRide(title: string): void {
+    gameCanvas.resetInputState()
+    editor.stopRide(title, restartTestRide)
+  }
+
+  function editorHasInput(): boolean {
+    return editor.mode === 'editing' || editor.mode === 'stopped'
+  }
 
   function toggleFullscreen(): void {
     if (document.fullscreenElement !== null) {
@@ -156,6 +192,10 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
   }
 
   function handleBack(): boolean {
+    if (editor.mode === 'riding') {
+      stopTestRide('Test ride paused')
+      return true
+    }
     if (Micro.isInGameMenu) {
       gameCanvas.handleBackAction()
       return true
@@ -230,6 +270,10 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
       }
 
       const var5 = gamePhysics.updatePhysics()
+      if (editor.mode === 'riding' && (var5 === 3 || var5 === 5 || var5 === 1 || var5 === 2)) {
+        stopTestRide(var5 === 1 || var5 === 2 ? 'Finished' : 'Crashed')
+        return
+      }
       if (var5 === 3 && micro.crashRestartDeadlineMs === 0) {
         micro.crashRestartDeadlineMs = Date.now() + 3000
         gameCanvas.scheduleGameTimerTask('Crashed', 3000)
@@ -330,7 +374,15 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
   menuManager.showMenuScreen(0)
 
   function loop(now: number): void {
+    if (editorHasInput()) {
+      requestAnimationFrame(loop)
+      return
+    }
     gamepadControls.poll()
+    if (editorHasInput()) {
+      requestAnimationFrame(loop)
+      return
+    }
 
     if (displayChanged()) {
       resize()
@@ -375,7 +427,7 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
     while (state.outerAccumulatorMs >= 30) {
       outerStep(now)
       state.outerAccumulatorMs -= 30
-      if (Micro.isInGameMenu || state.isGoalLoopActive) {
+      if (editorHasInput() || Micro.isInGameMenu || state.isGoalLoopActive) {
         break
       }
     }
@@ -403,6 +455,7 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
   document.addEventListener('fullscreenchange', handleResize)
 
   window.addEventListener('keydown', (event) => {
+    if (editorHasInput()) return
     let handled = false
     const keyCode = browserKeyCodeToGameKeyCode(event.code)
 
@@ -427,6 +480,7 @@ export async function startGravityDefiedApp(root: HTMLDivElement): Promise<void>
   })
 
   window.addEventListener('keyup', (event) => {
+    if (editorHasInput()) return
     const keyCode = browserKeyCodeToGameKeyCode(event.code)
     if (keyCode !== null) {
       gameCanvas.keyReleased(keyCode)
