@@ -864,7 +864,7 @@ export class GamePhysics {
 
     this.camShiftX = this.camShiftX < this.lookAheadClampF16 ? this.camShiftX : this.lookAheadClampF16
     this.camShiftX = this.camShiftX < -this.lookAheadClampF16 ? -this.lookAheadClampF16 : this.camShiftX
-    return ((this.motoComponents[0].xF16 + this.camShiftX) << 2) >> 16
+    return (this.motoComponents[0].xF16 + this.camShiftX) / 16384
   }
 
   getCamPosY(): number {
@@ -876,7 +876,7 @@ export class GamePhysics {
 
     this.camShiftY = this.camShiftY < this.lookAheadClampF16 ? this.camShiftY : this.lookAheadClampF16
     this.camShiftY = this.camShiftY < -this.lookAheadClampF16 ? -this.lookAheadClampF16 : this.camShiftY
-    return ((this.motoComponents[0].yF16 + this.camShiftY) << 2) >> 16
+    return (this.motoComponents[0].yF16 + this.camShiftY) / 16384
   }
 
   getProgressF16(): number {
@@ -908,22 +908,6 @@ export class GamePhysics {
     this.motoComponents[2].angularVelocityF16 = this.bikeParts[2].motoComponents[5].angularVelocityF16
   }
 
-  private renderEngine(gameCanvas: GameCanvas, var2: number, var3: number): void {
-    const engineAngle4F16 = MathF16.atan2F16(this.motoComponents[0].xF16 - this.motoComponents[3].xF16, this.motoComponents[0].yF16 - this.motoComponents[3].yF16)
-    const fenderAngle4F16 = MathF16.atan2F16(this.motoComponents[0].xF16 - this.motoComponents[4].xF16, this.motoComponents[0].yF16 - this.motoComponents[4].yF16)
-    let engineXF16 = (this.motoComponents[0].xF16 >> 1) + (this.motoComponents[3].xF16 >> 1)
-    let engineYF16 = (this.motoComponents[0].yF16 >> 1) + (this.motoComponents[3].yF16 >> 1)
-    let fenderXF16 = (this.motoComponents[0].xF16 >> 1) + (this.motoComponents[4].xF16 >> 1)
-    let fenderYF16 = (this.motoComponents[0].yF16 >> 1) + (this.motoComponents[4].yF16 >> 1)
-    const var10 = -var3
-    engineXF16 += multiplyF16(var10, 65536) - multiplyF16(var2, 32768)
-    engineYF16 += multiplyF16(var2, 65536) - multiplyF16(var3, 32768)
-    fenderXF16 += multiplyF16(var10, 65536) - multiplyF16(var2, 117964)
-    fenderYF16 += multiplyF16(var2, 65536) - multiplyF16(var3, 131072)
-    gameCanvas.renderFender((fenderXF16 << 2) >> 16, (fenderYF16 << 2) >> 16, fenderAngle4F16)
-    gameCanvas.renderEngine((engineXF16 << 2) >> 16, (engineYF16 << 2) >> 16, engineAngle4F16)
-  }
-
   private renderMotoFork(canvas: GameCanvas): void {
     canvas.setColor(128, 128, 128)
     canvas.drawLineF16(this.motoComponents[3].xF16, this.motoComponents[3].yF16, this.motoComponents[1].xF16, this.motoComponents[1].yF16)
@@ -942,8 +926,8 @@ export class GamePhysics {
         backWheelIsThin = 0
     }
 
-    canvas.drawWheelTires((this.motoComponents[2].xF16 << 2) >> 16, (this.motoComponents[2].yF16 << 2) >> 16, backWheelIsThin)
-    canvas.drawWheelTires((this.motoComponents[1].xF16 << 2) >> 16, (this.motoComponents[1].yF16 << 2) >> 16, forwardWheelIsThin)
+    canvas.drawWheelTires((this.motoComponents[2].xF16) / 16384, (this.motoComponents[2].yF16) / 16384, backWheelIsThin, this.motoComponents[2].angleF16, GamePhysics.curentMotoLeague, true)
+    canvas.drawWheelTires((this.motoComponents[1].xF16) / 16384, (this.motoComponents[1].yF16) / 16384, forwardWheelIsThin, this.motoComponents[1].angleF16, GamePhysics.curentMotoLeague)
   }
 
   private renderWheelSpokes(gameCanvas: GameCanvas): void {
@@ -953,10 +937,10 @@ export class GamePhysics {
     gameCanvas.setColor(0, 0, 0)
 
     if (Micro.isInGameMenu) {
-      gameCanvas.drawCircle((this.motoComponents[1].xF16 << 2) >> 16, (this.motoComponents[1].yF16 << 2) >> 16, ((var2 + var2) << 2) >> 16)
-      gameCanvas.drawCircle((this.motoComponents[1].xF16 << 2) >> 16, (this.motoComponents[1].yF16 << 2) >> 16, ((xxxF16 + xxxF16) << 2) >> 16)
-      gameCanvas.drawCircle((this.motoComponents[2].xF16 << 2) >> 16, (this.motoComponents[2].yF16 << 2) >> 16, ((var2 + var2) << 2) >> 16)
-      gameCanvas.drawCircle((this.motoComponents[2].xF16 << 2) >> 16, (this.motoComponents[2].yF16 << 2) >> 16, ((yyyF16 + yyyF16) << 2) >> 16)
+      gameCanvas.drawCircle((this.motoComponents[1].xF16) / 16384, (this.motoComponents[1].yF16) / 16384, (var2 + var2) / 16384)
+      gameCanvas.drawCircle((this.motoComponents[1].xF16) / 16384, (this.motoComponents[1].yF16) / 16384, (xxxF16 + xxxF16) / 16384)
+      gameCanvas.drawCircle((this.motoComponents[2].xF16) / 16384, (this.motoComponents[2].yF16) / 16384, (var2 + var2) / 16384)
+      gameCanvas.drawCircle((this.motoComponents[2].xF16) / 16384, (this.motoComponents[2].yF16) / 16384, (yyyF16 + yyyF16) / 16384)
     }
 
     let var6 = 0
@@ -998,8 +982,8 @@ export class GamePhysics {
       if (GamePhysics.curentMotoLeague > 2) {
         gameCanvas.setColor(100, 100, 255)
       }
-      gameCanvas.drawCircle((this.motoComponents[2].xF16 << 2) >> 16, (this.motoComponents[2].yF16 << 2) >> 16, 4)
-      gameCanvas.drawCircle((this.motoComponents[1].xF16 << 2) >> 16, (this.motoComponents[1].yF16 << 2) >> 16, 4)
+      gameCanvas.drawCircle((this.motoComponents[2].xF16) / 16384, (this.motoComponents[2].yF16) / 16384, 4)
+      gameCanvas.drawCircle((this.motoComponents[1].xF16) / 16384, (this.motoComponents[1].yF16) / 16384, 4)
     }
   }
 
@@ -1102,17 +1086,28 @@ export class GamePhysics {
       }
     }
 
+    const bootPose = this.isRenderDriverWithSprites ? gameCanvas.getRiderBootPose(
+      xF16 / 16384, yF16 / 16384, x2F16 / 16384, y2F16 / 16384,
+      Math.atan2(-var3, var2), this.isRenderMotoWithSprites && !this.isCrashed) : null
     const var26 = multiplyF16(this.riderPoseBlendTable[var6][0], 65536 - var7) + multiplyF16(this.riderPoseBlendTable[var6 + 1][0], var7)
     if (this.isRenderDriverWithSprites) {
-      gameCanvas.renderBodyPart(xF16 << 2, yF16 << 2, x2F16 << 2, y2F16 << 2, 1)
-      gameCanvas.renderBodyPart(x2F16 << 2, y2F16 << 2, x3F16 << 2, y3F16 << 2, 1)
+      gameCanvas.renderBodyPart(bootPose!.ankleX * 65536, bootPose!.ankleY * 65536, x2F16 << 2, y2F16 << 2, 3)
+      gameCanvas.renderBodyPart(x2F16 << 2, y2F16 << 2, x3F16 << 2, y3F16 << 2, 4)
       gameCanvas.renderBodyPart(x3F16 << 2, y3F16 << 2, x4F16 << 2, y4F16 << 2, 2, var26)
-      gameCanvas.renderBodyPart(x4F16 << 2, y4F16 << 2, x5F16 << 2, y5F16 << 2, 0)
+      if (this.isRenderMotoWithSprites && !this.isCrashed) {
+        const fork = this.motoComponents[3]
+        const axle = this.motoComponents[1]
+        gameCanvas.renderRiderArms(x4F16 / 16384, y4F16 / 16384,
+          fork.xF16 / 16384, fork.yF16 / 16384, axle.xF16 / 16384, axle.yF16 / 16384)
+      } else {
+        gameCanvas.renderBodyPart(x4F16 << 2, y4F16 << 2, x5F16 << 2, y5F16 << 2, 0)
+        gameCanvas.renderBodyPart(x5F16 << 2, y5F16 << 2, x6F16 << 2, y6F16 << 2, 0)
+      }
       let var30 = MathF16.atan2F16(var2, var3)
       if (this.riderPoseBlendF16 > 32768) {
         var30 += 20588
       }
-      gameCanvas.drawHelmet((circleXF16 << 2) >> 16, (circleYF16 << 2) >> 16, var30)
+      gameCanvas.drawRiderHead(x4F16 / 16384, y4F16 / 16384, circleXF16 / 16384, circleYF16 / 16384, var30)
     } else {
       gameCanvas.setColor(0, 0, 0)
       gameCanvas.drawLineF16(xF16, yF16, x2F16, y2F16)
@@ -1123,12 +1118,15 @@ export class GamePhysics {
       gameCanvas.drawLineF16(x5F16, y5F16, x6F16, y6F16)
       const var30 = 65536
       gameCanvas.setColor(156, 0, 0)
-      gameCanvas.drawCircle((circleXF16 << 2) >> 16, (circleYF16 << 2) >> 16, ((var30 + var30) << 2) >> 16)
+      gameCanvas.drawCircle((circleXF16) / 16384, (circleYF16) / 16384, (var30 + var30) / 16384)
     }
 
     gameCanvas.setColor(0, 0, 0)
-    gameCanvas.drawForthSpriteByCenter((x6F16 << 2) >> 16, (y6F16 << 2) >> 16)
-    gameCanvas.drawForthSpriteByCenter((var14 << 2) >> 16, (var15 << 2) >> 16)
+    if (!this.isRenderDriverWithSprites || !this.isRenderMotoWithSprites || this.isCrashed) {
+      gameCanvas.drawForthSpriteByCenter(x6F16 / 16384, y6F16 / 16384)
+    }
+    if (bootPose) gameCanvas.renderRiderBoot(bootPose.x, bootPose.y, bootPose.angle)
+    else gameCanvas.drawForthSpriteByCenter(var14 / 16384, var15 / 16384)
   }
 
   private renderMotoAsLines(gameCanvas: GameCanvas, var2: number, var3: number, var4: number, var5: number): void {
@@ -1163,7 +1161,7 @@ export class GamePhysics {
     const var35 = var31 + multiplyF16(var4, 114688) - multiplyF16(var2, 32768)
     const var36 = var32 + multiplyF16(var5, 114688) - multiplyF16(var3, 32768)
     gameCanvas.setColor(50, 50, 50)
-    gameCanvas.drawCircle((var21 << 2) >> 16, (var22 << 2) >> 16, ((32768 + 32768) << 2) >> 16)
+    gameCanvas.drawCircle((var21) / 16384, (var22) / 16384, ((32768 + 32768) << 2) >> 16)
     if (!this.isCrashed) {
       gameCanvas.drawLineF16(var9, var10, var17, var18)
       gameCanvas.drawLineF16(var11, var12, var15, var16)
@@ -1185,7 +1183,8 @@ export class GamePhysics {
   }
 
   renderGame(gameCanvas: GameCanvas): void {
-    gameCanvas.clearScreenWithWhite()
+    gameCanvas.renderEnvironment(this.levelLoader, this.motoComponents[0].xF16 / 16384,
+      this.motoComponents[0].yF16 / 16384, LevelLoader.isEnabledPerspective, LevelLoader.isEnabledShadows)
     let xxF16 = this.motoComponents[3].xF16 - this.motoComponents[4].xF16
     let yyF16 = this.motoComponents[3].yF16 - this.motoComponents[4].yF16
     const maxAbs = GamePhysics.getSmthLikeMaxAbs(xxF16, yyF16)
@@ -1206,28 +1205,21 @@ export class GamePhysics {
       this.levelLoader.gameLevel?.setShadowProjectionRange(var7, var8)
     }
 
-    if (LevelLoader.isEnabledPerspective) {
-      this.levelLoader.renderLevel3D(gameCanvas, this.motoComponents[0].xF16, this.motoComponents[0].yF16)
-    }
-
     if (this.isRenderMotoWithSprites) {
-      this.renderEngine(gameCanvas, xxF16, yyF16)
-    }
-
-    if (!Micro.isInGameMenu) {
+      const front = this.motoComponents[1]
+      const fork = this.motoComponents[3]
+      gameCanvas.renderTrialsBike(this.motoComponents[2].xF16 / 16384, this.motoComponents[2].yF16 / 16384,
+        front.xF16 / 16384, front.yF16 / 16384, fork.xF16 / 16384, fork.yF16 / 16384,
+        this.motoComponents[4].xF16 / 16384, this.motoComponents[4].yF16 / 16384, this.isCrashed)
       this.renderWheelTires(gameCanvas)
-    }
-
-    this.renderWheelSpokes(gameCanvas)
-    if (this.isRenderMotoWithSprites) {
-      gameCanvas.setColor(170, 0, 0)
+      gameCanvas.renderTrialsWheelOverlays()
     } else {
+      if (!Micro.isInGameMenu) this.renderWheelTires(gameCanvas)
+      this.renderWheelSpokes(gameCanvas)
       gameCanvas.setColor(50, 50, 50)
-    }
-
-    gameCanvas.drawWheelArc((this.motoComponents[1].xF16 << 2) >> 16, (this.motoComponents[1].yF16 << 2) >> 16, (GamePhysics.const175_1_half[0] << 2) >> 16, MathF16.atan2F16(xxF16, yyF16))
-    if (!this.isCrashed) {
-      this.renderMotoFork(gameCanvas)
+      gameCanvas.drawWheelArc(this.motoComponents[1].xF16 / 16384, this.motoComponents[1].yF16 / 16384,
+        GamePhysics.const175_1_half[0] / 16384, MathF16.atan2F16(xxF16, yyF16))
+      if (!this.isCrashed) this.renderMotoFork(gameCanvas)
     }
 
     this.renderSmth(gameCanvas, xxF16, yyF16, var5, xxF16)
@@ -1235,6 +1227,6 @@ export class GamePhysics {
       this.renderMotoAsLines(gameCanvas, xxF16, yyF16, var5, xxF16)
     }
 
-    this.levelLoader.renderTrackNearestLine(gameCanvas)
+    gameCanvas.renderEnvironmentForeground()
   }
 }

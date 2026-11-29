@@ -25,6 +25,7 @@ export class LevelLoader {
   private static visibleEndPointX = 0
   private readonly levelFileStream: FileStream
 
+  viewRevision = 0
   gameLevel: GameLevel | null = null
   currentLeagueIndex = 0
   currentTrackIndex = -1
@@ -109,6 +110,7 @@ export class LevelLoader {
 
     this.gameLevel.load(this.levelFileStream)
     this.prepareLevelGeometry(this.gameLevel)
+    this.viewRevision++
   }
 
   cacheStartPosition(var1: number): void {
@@ -232,17 +234,25 @@ export class LevelLoader {
     LevelLoader.visibleStartPointIndex = LevelLoader.visibleStartPointIndex < 0 ? 0 : LevelLoader.visibleStartPointIndex
 
     if (var2 > LevelLoader.visibleEndPointX) {
-      while (LevelLoader.visibleEndPointIndex < this.gameLevel.pointsCount - 1 && var2 > this.gameLevel.pointPositions[++LevelLoader.visibleEndPointIndex][0]) {}
+      while (LevelLoader.visibleEndPointIndex < this.gameLevel.pointsCount - 1 && var2 > this.gameLevel.pointPositions[++LevelLoader.visibleEndPointIndex][0]) {
+        /* advance the visible end */
+      }
     } else if (var1 < LevelLoader.visibleStartPointX) {
-      while (LevelLoader.visibleStartPointIndex > 0 && var1 < this.gameLevel.pointPositions[--LevelLoader.visibleStartPointIndex][0]) {}
+      while (LevelLoader.visibleStartPointIndex > 0 && var1 < this.gameLevel.pointPositions[--LevelLoader.visibleStartPointIndex][0]) {
+        /* retreat the visible start */
+      }
     } else {
-      while (LevelLoader.visibleStartPointIndex < this.gameLevel.pointsCount && var1 > this.gameLevel.pointPositions[++LevelLoader.visibleStartPointIndex][0]) {}
+      while (LevelLoader.visibleStartPointIndex < this.gameLevel.pointsCount && var1 > this.gameLevel.pointPositions[++LevelLoader.visibleStartPointIndex][0]) {
+        /* advance the visible start */
+      }
 
       if (LevelLoader.visibleStartPointIndex > 0) {
         --LevelLoader.visibleStartPointIndex
       }
 
-      while (LevelLoader.visibleEndPointIndex > 0 && var2 < this.gameLevel.pointPositions[--LevelLoader.visibleEndPointIndex][0]) {}
+      while (LevelLoader.visibleEndPointIndex > 0 && var2 < this.gameLevel.pointPositions[--LevelLoader.visibleEndPointIndex][0]) {
+        /* retreat the visible end */
+      }
 
       LevelLoader.visibleEndPointIndex =
         LevelLoader.visibleEndPointIndex + 1 < this.gameLevel.pointsCount - 1 ? LevelLoader.visibleEndPointIndex + 1 : this.gameLevel.pointsCount - 1
@@ -270,9 +280,9 @@ export class LevelLoader {
     let var21 = 0
 
     for (let var22 = LevelLoader.visibleStartPointIndex; var22 < LevelLoader.visibleEndPointIndex; ++var22) {
-      let var4 = this.gameLevel.pointPositions[var22][0]
-      let var5 = this.gameLevel.pointPositions[var22][1]
-      let var6 = this.gameLevel.pointPositions[var22 + 1][0]
+      const var4 = this.gameLevel.pointPositions[var22][0]
+      const var5 = this.gameLevel.pointPositions[var22][1]
+      const var6 = this.gameLevel.pointPositions[var22 + 1][0]
       const var7 = this.gameLevel.pointPositions[var22 + 1][1]
 
       if (var18 - this.outerCollisionRadiusSqByShape[var2] <= var6 && var18 + this.outerCollisionRadiusSqByShape[var2] >= var4) {

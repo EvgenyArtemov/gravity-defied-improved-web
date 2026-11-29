@@ -45,7 +45,6 @@ body {
   max-width: none;
   max-height: none;
   display: block;
-  image-rendering: pixelated;
   background: #ffffff;
   touch-action: none;
 }
@@ -171,4 +170,22 @@ body {
 
 .in-menu .touch-back::before {
   content: "Back";
+}
+
+.touch-controls .touch-fullscreen {
+  top: calc(16px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  width: 40px;
+  height: 40px;
+  display: none;
+}
+
+.touch-controls.can-fullscreen .touch-fullscreen {
+  display: flex;
+}
+
+.touch-fullscreen::before {
+  content: "\26F6";
+  font-size: 20px;
+  line-height: 1;
 }

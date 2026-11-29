@@ -4,6 +4,7 @@ import { Font } from './lcdui/Font.ts'
 import { Graphics } from './lcdui/Graphics.ts'
 
 export class TextRender implements IGameMenuElement {
+  multilineGroup: { text: string } | null = null
   private text: string
   private static defaultFont: Font
   private font: Font | null = null
@@ -62,35 +63,32 @@ export class TextRender implements IGameMenuElement {
     graphics.setFont(preservedFont)
   }
 
-  static makeMultilineTextRenders(text: string, micro: Micro): TextRender[] {
-    let startPos = 0
-    let endPos = 0
-    const var4 = 25
-    const vector: TextRender[] = []
-
-    while (endPos < text.length) {
-      let var6 = text.indexOf(' ', startPos)
-      if (var6 === -1) {
-        endPos = text.length
-        var6 = text.length
+  static makeMultilineTextRenders(text: string, micro: Micro, group = { text }): TextRender[] {
+    const maxWidth = Math.max(1, TextRender.fieldMaxWidth - 25)
+    const lines: string[] = []
+    let line = ''
+    for (const word of text.trim().split(/\s+/)) {
+      const candidate = line ? `${line}${word}` : word
+      if (line && TextRender.defaultFont.stringWidth(candidate) > maxWidth) {
+        lines.push(line)
+        line = ''
       }
-
-      while (endPos < text.length && TextRender.defaultFont.substringWidth(text, startPos, var6 - startPos) < TextRender.fieldMaxWidth - var4) {
-        endPos = var6 + 1
-        var6 = text.indexOf(' ', var6 + 1)
-        if (var6 === -1) {
-          if (TextRender.defaultFont.substringWidth(text, startPos, text.length - 1 - startPos) <= TextRender.fieldMaxWidth - var4) {
-            endPos = text.length
-          }
-          break
+      // Split oversized words as well, guaranteeing progress on narrow screens.
+      for (const char of word) {
+        if (line && TextRender.defaultFont.stringWidth(line + char) > maxWidth) {
+          lines.push(line)
+          line = ''
         }
+        line += char
       }
-
-      vector.push(new TextRender(text.substring(startPos, endPos), micro))
-      startPos = ++endPos - 1
+      line += ' '
     }
-
-    return vector
+    if (line.trim() || lines.length === 0) lines.push(line.trimEnd())
+    return lines.map((text) => {
+      const render = new TextRender(text.trimEnd(), micro)
+      render.multilineGroup = group
+      return render
+    })
   }
 
   setDx(var1: number): void {

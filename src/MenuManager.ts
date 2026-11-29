@@ -1,3 +1,4 @@
+import { ZOOM_NAMES, AUTO_ZOOM_INDEX } from './Zoom.ts'
 import { GameCanvas } from './GameCanvas.ts'
 import { GameMenu } from './GameMenu.ts'
 import type { IGameMenuElement } from './IGameMenuElement.ts'
@@ -14,7 +15,6 @@ import { Graphics } from './lcdui/Graphics.ts'
 import { Image } from './lcdui/Image.ts'
 import { RecordStore } from './rms/RecordStore.ts'
 import { Time } from './utils/Time.ts'
-import RASTER_URL from './assets/raster.png?url'
 
 export class MenuManager implements IMenuManager {
   private readonly persistedStateBuffer = new Int8Array(19)
@@ -89,7 +89,6 @@ export class MenuManager implements IMenuManager {
   private recordStore: RecordStore | null = null
   private recordStoreRecordId = -1
   private isRecordStoreOpened = false
-  private rasterImage: Image | null = null
   private textRenderCodeBrewLink: TextRender | null = null
   private resumeLevelIndex = 0
   private resumeTrackIndex = 0
@@ -103,7 +102,7 @@ export class MenuManager implements IMenuManager {
   private isDisabledBikeSprite = 0
   private inputMode = 0
   private isDisableLookAhead = 0
-  private zoomIndex = 0
+  private zoomIndex = 4
   private selectedTrackIndex = 0
   private selectedLevelIndex = 0
   private selectedLeagueIndex = 0
@@ -111,7 +110,7 @@ export class MenuManager implements IMenuManager {
   private reservedSetting15 = 0
   private toggleOptionNames: string[] = []
   private inputModeNames: string[] = []
-  private readonly zoomNames = ['1x', '2x', '3x', '4x']
+  private readonly zoomNames = ZOOM_NAMES
   private readonly spacerTextRender: TextRender
 
   currentGameMenu: GameMenu | null = null
@@ -210,6 +209,7 @@ export class MenuManager implements IMenuManager {
         this.inputMode = this.readStoredValue(14, this.inputMode)
         this.isDisableLookAhead = this.readStoredValue(4, this.isDisableLookAhead)
         this.zoomIndex = this.readStoredValue(13, this.zoomIndex)
+        if (this.zoomIndex < 0 || this.zoomIndex >= ZOOM_NAMES.length) this.zoomIndex = AUTO_ZOOM_INDEX
         this.selectedTrackIndex = this.readStoredValue(11, this.selectedTrackIndex)
         this.selectedLevelIndex = this.readStoredValue(10, this.selectedLevelIndex)
         this.selectedLeagueIndex = this.readStoredValue(12, this.selectedLeagueIndex)
@@ -381,10 +381,10 @@ export class MenuManager implements IMenuManager {
         this.addTextRender(this.gameMenuOptions2, 'Default: <On>. Turns on and off the shadows.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Driver Sprite: On / Off')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses a texture for the driver. <Off> uses line graphics.')
+        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses textured retro artwork for the driver. <Off> uses line graphics.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Bike Sprite: On / Off')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses a texture for the bike. <Off> uses line graphics.')
+        this.addTextRender(this.gameMenuOptions2, 'Default: <On>. <On> uses textured retro artwork for the bike. <Off> uses line graphics.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Input: Keyset 1,2,3 ')
         this.addTextRender(this.gameMenuOptions2, 'Default: <1>. Determines which type of input should be used when playing. See "Keys" in the help menu for more info.')
@@ -392,8 +392,8 @@ export class MenuManager implements IMenuManager {
         this.addTextRender(this.gameMenuOptions2, 'Look ahead: On/Off')
         this.addTextRender(this.gameMenuOptions2, 'Default: <On>. Turns on and off smart camera movement.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
-        this.addTextRender(this.gameMenuOptions2, 'Zoom: 1x,2x,3x,4x')
-        this.addTextRender(this.gameMenuOptions2, 'Default: <1x>. Enlarges the game graphics.')
+        this.addTextRender(this.gameMenuOptions2, 'Zoom: Whole track, 0.25x, 0.5x, 1x to 4x, Mobile (Auto)')
+        this.addTextRender(this.gameMenuOptions2, 'Mobile (Auto) keeps a close-up phone-style view. Whole track fits the entire course on screen with a fixed camera. Fixed scales follow the bike; smaller values show more of the track. Change Zoom from Options or the pause menu.')
         this.gameMenuOptions2.addMenuElement(this.spacerTextRender)
         this.addTextRender(this.gameMenuOptions2, 'Clear highscore')
         this.addTextRender(this.gameMenuOptions2, 'Lets you clear the highscores. Here you can also do a "Full Reset" which will reset the game to original state (clear settings, highscores, unlocked levels and leagues).')
@@ -416,13 +416,13 @@ export class MenuManager implements IMenuManager {
         }
         this.gameMenuIngame?.addMenuElement(this.settingStringContinue!)
         this.gameMenuIngame?.addMenuElement(this.restartTrackAction)
+        this.gameMenuIngame?.addMenuElement(this.zoomSetting!)
         this.gameMenuIngame?.addMenuElement(this.taskOptions!)
         this.gameMenuIngame?.addMenuElement(this.taskHelp!)
         this.gameMenuIngame?.addMenuElement(this.settingStringPlayMenu!)
         this.finishOkAction = new SettingsStringRender('Ok', 0, this, [], false, this.micro, this.gameMenuMain, true)
         this.finishNameAction = new SettingsStringRender(`Name - ${this.makeString(this.playerNameBytes)}`, 0, this, [], false, this.micro, this.gameMenuMain, true)
         this.openMenu(this.gameMenuMain, false)
-        this.rasterImage = Image.fromSrc(RASTER_URL)
         return
       default:
         return
@@ -568,6 +568,10 @@ export class MenuManager implements IMenuManager {
     this.micro.gameCanvas?.repaint()
   }
 
+  resizeMenus(): void {
+    GameMenu.resizeAll(this.micro)
+  }
+
   getCanvasHeight(): number {
     return this.micro.gameCanvas?.getHeight() ?? 0
   }
@@ -646,20 +650,8 @@ export class MenuManager implements IMenuManager {
   renderCurrentMenu(var1: Graphics): void {
     if (this.currentGameMenu !== null && !this.isOpeningPauseMenu) {
       this.micro.gameCanvas?.drawGame(var1)
-      this.fillCanvasWithImage(var1)
+      this.micro.gameCanvas?.drawMenuBackdrop()
       this.currentGameMenu.render(var1)
-    }
-  }
-
-  private fillCanvasWithImage(graphics: Graphics): void {
-    if (this.rasterImage === null || this.rasterImage.getWidth() === 0 || this.rasterImage.getHeight() === 0) {
-      return
-    }
-
-    for (let y = 0; y < this.getCanvasHeight(); y += this.rasterImage.getHeight()) {
-      for (let x = 0; x < this.getCanvasWidth(); x += this.rasterImage.getWidth()) {
-        graphics.drawImage(this.rasterImage, x, y, Graphics.LEFT | Graphics.TOP)
-      }
     }
   }
 
@@ -913,7 +905,13 @@ export class MenuManager implements IMenuManager {
 
     if (menuElement === this.zoomSetting) {
       if (this.zoomSetting.consumeSelectionMenuRequested()) {
-        this.zoomSetting.setCurrentOptionPos(this.zoomSetting.getCurrentOptionPos() + 1)
+        const selection = this.zoomSetting.getCurrentMenu()
+        this.zoomSetting.setParentGameMenu(this.currentGameMenu)
+        selection?.setParentMenu(this.currentGameMenu)
+        selection?.scrollToSelection(this.zoomSetting.getCurrentOptionPos())
+        this.openMenu(selection, true)
+      } else {
+        this.persistState()
       }
       return
     }
@@ -1082,7 +1080,7 @@ export class MenuManager implements IMenuManager {
   }
 
   getZoom(): number {
-    return (this.zoomSetting?.getCurrentOptionPos() ?? 0) + 1
+    return this.zoomSetting?.getCurrentOptionPos() ?? this.zoomIndex
   }
 
   setFinishTime(var1: number): void {
@@ -1150,7 +1148,7 @@ export class MenuManager implements IMenuManager {
     this.driverSpriteSetting?.setCurrentOptionPos(0)
     this.bikeSpriteSetting?.setCurrentOptionPos(0)
     this.lookAheadSetting?.setCurrentOptionPos(0)
-    this.zoomSetting?.setCurrentOptionPos(0)
+    this.zoomSetting?.setCurrentOptionPos(4)
     this.settingsStringLeague?.setCurrentOptionPos(0)
     this.settingsStringLeague?.setAvailableOptions(0)
     this.settingStringLevel?.setCurrentOptionPos(0)

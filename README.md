@@ -38,7 +38,11 @@ The project is based on the C++ & SDL2 port: [gravity_defied_cpp](https://github
 
 ## Display
 
-On a large screen the bike and the track can look small. `Options > Zoom` enlarges the game graphics from 1x to 4x. The choice is saved with the other options.
+The canvas renders at the screen's device pixel ratio. The GASGAS-inspired bike and blue rider use textured, faceted artwork inspired by early PlayStation 2 motocross games. Separate body parts follow the simulated joints, the hands stay attached to the grips, and the wheels rotate independently. Flags remain vector artwork. High-resolution sprite atlases preserve detail on Retina displays. The original logo and splash artwork are retained. The Driver sprite and Bike sprite options switch between detailed textured artwork and the original simplified line graphics. On a large screen the bike and the track can look small: `Options > Zoom` controls the size of the game world. `Mobile (Auto)` (the default) gives a close-up phone-style view. `Whole track` fits the entire course with a stationary camera, so you can play while seeing the full layout. `0.25x`, `0.5x`, and `1x` to `4x` use fixed scales and follow the bike. Open Zoom in Options or directly in the pause menu to choose a view; your choice is saved. Menus and the race timer stay readable when zoomed out.
+
+The woodland course uses textured, faceted terrain and scenery to match the retro bike. Easy tracks have sage pines and warm dirt, Medium tracks have autumn foliage and reddish earth, and Pro tracks have misty blue-green forests and grey rock. Distant forests scroll gently behind the course; Whole track keeps the composition stationary. Scenery placement stays the same when restarting or resizing. Perspective switches the trail depth ribbon, and Shadows controls the bike's ground shadow. The dark riding edge follows the existing collision surface; decorative rocks and trees add no obstacles.
+
+World zoom stays the same on displays with fractional pixel ratios (for example 125% or 150% OS scaling). Extremely large screens may use a slightly reduced internal resolution to keep the game fast.
 
 ## Disclaimer
 

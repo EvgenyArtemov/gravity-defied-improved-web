@@ -2,14 +2,17 @@ type TouchControlsHandlers = {
   keyPressed: (keyCode: number) => void
   keyReleased: (keyCode: number) => void
   back: () => void
+  fullscreen: () => void
 }
 
 export class TouchControls {
   private readonly container: HTMLDivElement
+  private readonly canFullscreen: boolean
 
   constructor(root: HTMLElement, handlers: TouchControlsHandlers) {
     this.container = document.createElement('div')
-    this.container.className = 'touch-controls'
+    this.canFullscreen = document.fullscreenEnabled === true
+    this.container.className = this.buildClassName(false, false)
     this.container.addEventListener('contextmenu', (event) => event.preventDefault())
 
     const keys: Array<[string, string, number]> = [
@@ -42,14 +45,25 @@ export class TouchControls {
       handlers.back()
     })
 
+    if (this.canFullscreen) {
+      this.addButton('touch-fullscreen', 'Toggle fullscreen').addEventListener('pointerdown', (event) => {
+        event.preventDefault()
+        handlers.fullscreen()
+      })
+    }
+
     root.append(this.container)
   }
 
   update(isInMenu: boolean, isBackAvailable: boolean): void {
-    const className = `touch-controls${isInMenu ? ' in-menu' : ''}${isBackAvailable ? ' has-back' : ''}`
+    const className = this.buildClassName(isInMenu, isBackAvailable)
     if (this.container.className !== className) {
       this.container.className = className
     }
+  }
+
+  private buildClassName(isInMenu: boolean, isBackAvailable: boolean): string {
+    return `touch-controls${isInMenu ? ' in-menu' : ''}${isBackAvailable ? ' has-back' : ''}${this.canFullscreen ? ' can-fullscreen' : ''}`
   }
 
   private addButton(className: string, label: string): HTMLButtonElement {

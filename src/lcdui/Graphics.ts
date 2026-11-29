@@ -24,9 +24,20 @@ export class Graphics {
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx
+    this.resetContextState()
+  }
+
+  /**
+   * Restores context properties that are lost when the canvas backing store is
+   * resized: assigning canvas.width/height resets the whole 2D context state.
+   */
+  resetContextState(): void {
     this.ctx.lineWidth = 1
-    this.ctx.textRendering = 'geometricPrecision'
     this.ctx.imageSmoothingEnabled = false
+    this.ctx.textRendering = 'geometricPrecision'
+    this.ctx.font = this.font.getCssFont()
+    this.ctx.fillStyle = this.currentColor
+    this.ctx.strokeStyle = this.currentColor
   }
 
   drawString(s: string, x: number, y: number, anchor: number): void {
@@ -82,23 +93,30 @@ export class Graphics {
     })
   }
 
-  drawArc(x: number, y: number, width: number, heigth: number, startAngle: number, arcAngle: number): void {
-    const xradius = Math.trunc(width / 2)
-    const yradius = Math.trunc(heigth / 2)
-    x += xradius
-    y += yradius
-    if (xradius === 0 && yradius === 0) {
-      return
-    }
-
+  drawArc(x: number, y: number, width: number, height: number, startAngle: number, arcAngle: number): void {
+    if (width <= 0 || height <= 0 || arcAngle === 0) return
+    const radians = Math.PI / 180
     this.withClip(() => {
-      for (let angle = startAngle; angle < startAngle + arcAngle; ++angle) {
-        this.drawLine(
-          x + Math.trunc(xradius * Math.cos((angle * Math.PI) / 180)),
-          y - Math.trunc(yradius * Math.sin((angle * Math.PI) / 180)),
-          x + Math.trunc(xradius * Math.cos(((angle + 1) * Math.PI) / 180)),
-          y - Math.trunc(yradius * Math.sin(((angle + 1) * Math.PI) / 180)),
-        )
+      this.ctx.beginPath()
+      // J2ME angles increase counterclockwise; canvas y points down.
+      this.ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0,
+        -startAngle * radians, -(startAngle + arcAngle) * radians, arcAngle > 0)
+      this.ctx.stroke()
+    })
+  }
+
+  /** Runs vector artwork under the current logical clip without leaking state. */
+  drawVector(x: number, y: number, angle: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
+    this.withClip(() => {
+      this.ctx.save()
+      try {
+        this.ctx.translate(x, y)
+        this.ctx.rotate(angle)
+        this.ctx.lineJoin = 'round'
+        this.ctx.lineCap = 'round'
+        draw(this.ctx)
+      } finally {
+        this.ctx.restore()
       }
     })
   }
@@ -110,8 +128,39 @@ export class Graphics {
     const drawY = Graphics.getAnchorY(y, height, anchor)
 
     this.withClip(() => {
+      this.ctx.save()
+      this.ctx.imageSmoothingEnabled = true
+      this.ctx.imageSmoothingQuality = 'high'
       this.ctx.drawImage(image.getElement(), drawX, drawY)
+      this.ctx.restore()
     })
+  }
+
+  /**
+   * Fills a rectangle with a repeating image. `imageScale` is the size of one
+   * source pixel in logical units; pass `1 / zoom` to keep the pattern at screen
+   * resolution no matter how far the game world is zoomed in.
+   */
+  fillRectWithImagePattern(image: Image, width: number, height: number, imageScale: number): void {
+    if (imageScale <= 0) {
+      return
+    }
+
+    const pattern = this.ctx.createPattern(image.getElement(), 'repeat')
+    if (pattern === null) {
+      return
+    }
+
+    const matrix = new DOMMatrix()
+    matrix.a = imageScale
+    matrix.d = imageScale
+    pattern.setTransform(matrix)
+    const previousFillStyle = this.ctx.fillStyle
+    this.withClip(() => {
+      this.ctx.fillStyle = pattern
+      this.ctx.fillRect(0, 0, width, height)
+    })
+    this.ctx.fillStyle = previousFillStyle
   }
 
   private withClip(draw: () => void): void {
